@@ -9,3 +9,5 @@ This is an early start. Each piece is built on its own branch and joined here la
 | `creature` | The blob itself: how it looks, moves, reacts and grows | Playable |
 
 Ideas for later: personalities, reading your notes, catching wrong claims, an island of creatures.
+
+**Play with the creature: https://faaz-kt.github.io/note-eater/**
