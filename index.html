@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Note eater blob</title>
+<meta name="claude:search" content="A living 3D jelly blob creature you can play with. It breathes, blinks, watches your finger, reacts differently to a poke in the eye, belly, head, cheek or mouth, talks in little speech bubbles, and stretches when pulled. Teach it biology or astronomy and it slowly grows into a cell creature with soft reaching arms or a starry ringed one, or teach it both for a surprise hybrid. Buttons switch its mood between happy, smug, caught out and sleepy. Teal blob on a pink background; a virtual pet prototype.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffa9b8,#3b0f22);--ink:light-dark(#3b0f22,#ffdbe2);--btn:light-dark(#ffd3da,#5e1d38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;height:100vh;height:100svh;min-height:480px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:absolute;top:0;left:0;width:100%;height:calc(100% - 130px);touch-action:none;cursor:grab;outline-offset:-6px}
+canvas:active{cursor:grabbing}
+header{position:absolute;top:18px;left:20px;right:20px;pointer-events:none}
+h1{font-size:32px;line-height:1.05;font-weight:600;margin:0 0 4px}
+p{margin:0}
+footer{position:absolute;bottom:16px;left:12px;right:12px;text-align:center;pointer-events:none}
+.moods{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:10px}
+[hidden]{display:none!important}
+button{white-space:nowrap;pointer-events:auto;font:inherit;color:var(--ink);background:var(--btn);border:0;border-radius:22px;min-height:44px;padding:0 15px;cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible,canvas:focus-visible{outline:3px solid var(--ink)}
+button:focus-visible{outline-offset:2px}
+.row{display:flex;justify-content:center;align-items:center;gap:6px;margin:0 auto 8px;max-width:420px;pointer-events:auto}
+.row{flex-wrap:wrap}.row button{padding:0 12px}
+.row label{flex:1;min-width:0;text-align:left;font-size:14px}
+input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
+#bubble{position:absolute;left:calc(50% + 56px);max-width:136px;background:light-dark(#fff,#ffe9ed);color:#3b0f22;border-radius:18px 18px 18px 4px;padding:9px 14px;line-height:1.25;opacity:0;transform:scale(.6);transform-origin:0 100%;transition:opacity .12s,transform .16s;pointer-events:none}
+#bubble.on{opacity:1;transform:none}
+#mute{position:absolute;top:14px;right:14px}
+@media(prefers-reduced-motion:reduce){#bubble{transition:none}}
+#teach{background:var(--ink);color:var(--bg)}
+#fps{font-size:14px}
+</style>
+</head>
+<body>
+<canvas id="c" tabindex="0" role="img" aria-label="A teal jelly blob with big eyes. Press space to poke it."></canvas>
+<header><h1>Note eater</h1><p id="tip">Every spot reacts differently. Find them all.</p></header>
+<div id="bubble" aria-live="polite"></div>
+<button id="mute" aria-pressed="false">Mute</button>
+<footer>
+<div class="row" role="group" aria-label="Subject"><button data-s="bio" aria-pressed="true">Biology</button><button data-s="ast" aria-pressed="false">Astronomy</button><button data-s="mix" aria-pressed="false">Both</button><button id="again" hidden>New one</button></div>
+<div class="row"><label for="grow"><span id="stage">Newborn</span><input id="grow" type="range" min="0" max="100" value="0"></label><button id="teach">Teach it</button></div>
+<div class="moods" role="group" aria-label="Mood">
+<button data-m="happy" aria-pressed="true">Happy</button><button data-m="smug" aria-pressed="false">Smug</button><button data-m="caught" aria-pressed="false">Caught out</button><button data-m="sleepy" aria-pressed="false">Sleepy</button>
+</div>
+<p id="fps">Measuring speed</p>
+</footer>
+<script id="fs" type="x-shader">
+precision highp float;
+uniform vec2 res,lids,look,pull,anchor,tip,lean;
+uniform vec3 tint;
+uniform vec3 dent;            // x, y, strength (negative bulges out)
+uniform vec4 bio,ast;           // each: colour, skin, limbs, top (0 to 1)
+uniform float lift,time,breath,tall,wob,curve,openM,joy,pup,slant,smirk,blush;
+const float FLOOR=-1.05;
+float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
+float seg(vec3 p,vec3 a,vec3 b,float r1,float r2){vec3 d=b-a;float h=clamp(dot(p-a,d)/max(dot(d,d),1e-4),0.,1.);return length(p-a-d*h)-mix(r1,r2,h);}
+vec3 local(vec3 p){           // undo lean, float and squash
+  float up=(p.y-FLOOR)*.5;
+  vec3 q=p;q.xy-=lean*vec2(up,up*.4);q.y-=lift;
+  float s=1.+tall+breath;
+  q.y=(q.y-FLOOR)/s+FLOOR;q.xz*=sqrt(s);return q;
+}
+vec3 tipAt(){return vec3(.12+tip.x,1.1+tip.y,0.);}
+float ring(vec3 q){
+  q.xz/=sqrt(1.+tall+breath);q.y+=.36;q.xy=mat2(.985,.174,-.174,.985)*q.xy;q.yz=mat2(.98,-.199,.199,.98)*q.yz;
+  float x=abs(length(q.xz)-mix(.75,1.4,ast.z))-.11*ast.z;
+  return length(vec2(max(x,0.),q.y))-.045*ast.z;
+}
+float leaves(vec3 q){
+  vec3 l=q-tipAt();l.x=sqrt(l.x*l.x+.004)-.2*bio.w;l.y-=.08*bio.w;
+  l.xy=mat2(.88,-.47,.47,.88)*l.xy;
+  vec3 e=vec3(.27,.1,.17)*bio.w+.001;
+  return (length(l/e)-1.)*e.y;
+}
+float arms(vec3 q){           // seven soft arms of different lengths that lie down, then curl up at the tip
+  float n=7.,an=atan(q.z,q.x)-.22,id=floor(an/6.2832*n+.5);
+  an-=id*6.2832/n;float rr=length(q.xz)/sqrt(1.+tall+breath),g=bio.z,h=fract(sin(id*12.99+4.)*43.7);
+  vec3 a=vec3(rr*cos(an),q.y,rr*sin(an));
+  float t=time*1.3+id*2.4,side=(h>.5?1.:-1.)*.1+sin(t)*.06,len=(.3+.2*h)*g;
+  vec3 m=vec3(.88+len*.4,-.92,side*.4*g),e=vec3(.93+len*.8,-.85+.05*sin(t*.8)*g,side*g),c=e+vec3(.15,.12+.06*h+.04*sin(t),side*.8)*g;
+  float d=seg(a,vec3(.62,-.72,0.),m,.27*g,.18*g);
+  d=smin(d,seg(a,m,e,.18*g,.13*g),.1);
+  return smin(d,seg(a,e,c,.13*g,.05*g),.1);
+}
+float map(vec3 p){
+  vec3 q=local(p);
+  float d=length(q-vec3(0.,-.06,0.))-.98;
+  vec3 e=(q-vec3(0.,-.72+.3*ast.z,0.))/mix(vec3(1.16,.5,1.),vec3(.9,.5,.85),ast.z);
+  d=smin(d,(length(e)-1.)*.5,.6);
+  d=smin(d,seg(q,vec3(clamp(tip.x*.4,-.25,.25),.8,0.),tipAt(),.2,.13+.07*ast.w),.35);
+  if(bio.z>.01)d=smin(d,arms(q),.3);
+  if(bio.w>.01)d=smin(d,leaves(q),.06);
+  if(ast.z>.01)d=smin(d,ring(q),.02+.35*(1.-ast.z));
+  float l=length(pull);
+  if(l>.03){float g=smoothstep(.03,.5,l);
+    d=smin(d,seg(p,vec3(anchor*.55,.25),vec3(anchor+pull,.45),.42*g,.24*g),.4*g+.01);}
+  d+=dent.z*.5*exp(-dot(p-vec3(dent.xy,.75),p-vec3(dent.xy,.75))*4.);
+  d+=wob*.05*sin(p.x*5.+time*13.)*sin(p.y*4.-time*11.);
+  return max(d,FLOOR-p.y)*.7;
+}
+float ell(vec2 p,vec2 r){return (length(p/r)-1.)*min(r.x,r.y);}
+float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5);}
+// little domes scattered through space; wherever the surface cuts one you see a bump
+float bumps(vec3 q){vec3 u=q*7.,id=floor(u);float h=hash(id.xy+id.z*7.7);
+  vec3 o=vec3(h,hash(id.yz+3.3),hash(id.zx+9.1))*.4+.3;
+  return smoothstep(.34,.12,length(u-id-o))*step(.3,h);}
+vec3 skin(vec3 col,vec2 f,vec3 n){
+  if(bio.y>.01){                // looks into the body: a cell with things drifting inside
+    vec2 i=f-n.xy*.13;vec3 g=col;
+    g=mix(g,mix(vec3(.78,1.,.55),vec3(.72,.55,1.),ast.x),.35*smoothstep(1.1,.2,length(i-vec2(0.,-.3))));
+    vec2 c=i-vec2(.36+.03*sin(time*.7),-.56+.03*cos(time*.9));
+    g=mix(g,vec3(.98,.45,.62),smoothstep(.02,-.02,length(c)-.2)*.85);
+    g=mix(g,vec3(.7,.15,.4),smoothstep(.02,-.02,length(c-vec2(.05,.03))-.08)*.8);
+    for(int k=0;k<5;k++){float a=float(k)*1.9+.8;
+      vec2 m=i-vec2(-.25+.5*sin(a*1.7+time*.13),-.62+.24*cos(a*2.3+time*.19));
+      m=mat2(cos(a),sin(a),-sin(a),cos(a))*m;
+      g=mix(g,vec3(1.,.72,.3),smoothstep(.02,-.02,ell(m,vec2(.105,.05)))*.8);}
+    col=mix(col,g,bio.y);
+  }
+  if(ast.y>.01){                // stars and a pale band of milky way
+    float band=exp(-pow((f.y+.45+f.x*.45)*3.2,2.));
+    col=mix(col,mix(vec3(.85,1.,.6),vec3(.78,.5,.95),ast.x),band*.4*ast.y);
+    for(int k=0;k<2;k++){vec2 u=f*(k==0?5.:9.)+float(k)*7.3,id=floor(u);float h=hash(id);
+      vec2 o=vec2(hash(id+3.1),hash(id+8.7))*.6+.2;
+      float st=smoothstep(.11+.05*h,.02,length(u-id-o))*step(.45,h);
+      col=mix(col,vec3(1.,.95,.8),st*ast.y*(.65+.35*sin(time*2.+h*40.)));}
+  }
+  return col;
+}
+vec3 nor(vec3 p){vec2 e=vec2(.004,-.004);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
+float fill(float d){return smoothstep(.009,-.009,d);}
+vec3 face(vec3 col,vec2 p){
+  vec3 dark=vec3(.07,.1,.16),ink=mix(dark,vec3(1.,.9,.78),ast.x);
+  for(int i=0;i<2;i++){float s=i==0?-1.:1.;
+    vec2 e=p-vec2(s*.31,.1);float lid=i==0?lids.x:lids.y;
+    float shape=ell(e,vec2(.2,.23));
+    float edge=mix(.26,mix(-.13,.05,joy),lid)+e.x*e.x*mix(2.,-3.,joy)*smoothstep(.7,1.,lid)-slant*s*e.x*.9;
+    vec2 pu=e-look*vec2(.075,.08);
+    vec3 eye=mix(vec3(1.),dark,fill(ell(pu,vec2(.115,.135)*pup)));
+    eye=mix(eye,vec3(1.),fill(length(pu-vec2(-.035,.05))-.034));
+    vec3 lidc=col*.86;
+    eye=mix(eye,lidc,max(smoothstep(-.008,.008,e.y-edge),smoothstep(.8,.95,lid)));
+    float line=abs(e.y-edge)-.014;
+    eye=mix(eye,ink,fill(line)*smoothstep(.05,.25,lid));
+    col=mix(col,eye,fill(shape));
+    col=mix(col,vec3(1.,.42,.5),blush*.75*smoothstep(1.,.2,length((p-vec2(s*.56,-.16))/vec2(.15,.09))));
+  }
+  vec2 m=p-vec2(smirk*.07,-.25);
+  float w=.15,y=curve*.085*((m.x*m.x)/(w*w)-.5)+smirk*m.x*.28;
+  float line=max(abs(m.y-y)-.017,abs(m.x)-w);
+  vec2 o=m+vec2(0.,.02);
+  float hole=ell(o,vec2(.12,.02+.12*openM));
+  col=mix(col,ink,fill(line)*(1.-smoothstep(.1,.35,openM)));
+  vec3 inside=mix(dark,vec3(.95,.35,.42),fill(ell(o+vec2(0.,.09*openM),vec2(.085,.06))));
+  return mix(col,inside,fill(hole)*smoothstep(.1,.35,openM));
+}
+void main(){
+  vec2 uv=(gl_FragCoord.xy-.5*res)/min(res.x,res.y*.8)*2.;
+  vec3 ro=vec3(0.,0.,5.),rd=normalize(vec3(uv,-2.6));
+  float t=2.6,d=1.,near=1e3;bool hit=false;
+  for(int i=0;i<72;i++){d=map(ro+rd*t);near=min(near,d/t);if(d<.0025){hit=true;break;}t+=d;if(t>7.)break;}
+  vec4 c=vec4(0.);
+  // soft shadow where the ray meets the floor
+  vec2 w=uv*5./2.6;
+  float sh=length((w-vec2(lean.x*.1,FLOOR+.02))/vec2((1.5-lift)/sqrt(1.+tall)+.25*bio.z,.2));
+  c.a=.3*smoothstep(1.,.35,sh);c.rgb=vec3(.2,.02,.1)*c.a;
+  if(hit){
+    vec3 p=ro+rd*t,n=nor(p),L=normalize(vec3(-.5,.8,.65));
+    float dif=dot(n,L)*.5+.5,fr=pow(1.-max(dot(n,-rd),0.),2.5);
+    vec3 q=local(p);
+    vec3 lo=mix(mix(vec3(.0,.36,.42),vec3(.05,.42,.16),bio.x),vec3(.1,.07,.36),ast.x);
+    vec3 hi=mix(mix(vec3(.12,.79,.7),vec3(.45,.86,.3),bio.x),vec3(.4,.32,.86),ast.x);
+    vec3 col=mix(lo,hi,dif)*tint;
+    col+=vec3(.25,.42,.2)*(1.-ast.x)*smoothstep(.5,-1.05,p.y)*.35;
+    float s=1.+tall+breath;
+    vec2 f=p.xy-lean*vec2(.55,.2)-pull*.22-look*vec2(.1,.07);
+    f.y=(f.y-lift-FLOOR)/s+FLOOR;
+    float onRing=ast.z*smoothstep(.05,.0,ring(q))*smoothstep(.92,1.06,length(q.xz));
+    float onTip=smoothstep(.36,.22,length(q-tipAt()));
+    float arm=smoothstep(.85,1.4,length(q.xz))*bio.z*smoothstep(-.2,-.55,q.y);
+    if(n.z>0.)col=skin(col,f,n);
+    // arms fade to a lighter shade of the body's own colour, with raised spots lit from above
+    col=mix(col,mix(mix(vec3(.3,.66,.2),vec3(.86,1.,.5),dif),mix(vec3(.38,.25,.75),vec3(.76,.7,1.),dif),ast.x)*tint,arm*.75);
+    float bm=max(bio.z*smoothstep(-.25,-.75,q.y),bio.y*.35);
+    if(bm>.01)col*=1.+bm*(bumps(q)*.3-bumps(q+L*.03)*.22);
+    col=mix(col,mix(vec3(.1,.45,.1),vec3(.7,.95,.3),dif),smoothstep(.04,.0,leaves(q))*bio.w);
+    col=mix(col,mix(vec3(.85,.4,.15),vec3(1.,.86,.45),dif),onRing);
+    col=mix(col,vec3(1.,.88,.5),onTip*ast.w);
+    vec3 h=normalize(L-rd);
+    col+=pow(max(dot(n,h),0.),70.)*.5;
+    if(n.z>0.&&onRing<.5&&length(q-vec3(0.,-.06,0.))<1.6)col=face(col,f-vec2(0.,.1));
+    col+=mix(mix(vec3(.55,.95,.8),vec3(.85,1.,.6),bio.x),vec3(.95,.6,1.),ast.x)*fr*mix(.5,.65,max(bio.y,ast.y))*(1.-onRing);
+    c=vec4(clamp(col,0.,1.),1.);
+  }else{
+    float a=smoothstep(2.2/res.y,0.,near)*.8;
+    c=mix(c,vec4(mix(mix(vec3(.25,.8,.74),vec3(.5,.85,.4),bio.x),vec3(.55,.4,.85),ast.x),1.),a);
+  }
+  gl_FragColor=c;
+}
+</script>
+<script>
+{
+const $=i=>document.getElementById(i),cv=$('c'),gl=cv.getContext('webgl',{premultipliedAlpha:true,antialias:false,powerPreference:'high-performance'});
+const still=matchMedia('(prefers-reduced-motion:reduce)');
+// Each face is only numbers, so the creature can slide between them. g = where it looks, gw = how firmly.
+const F=o=>({tall:0,curve:1,openM:0,lidL:.05,lidR:.05,slant:0,smirk:0,blush:.35,joy:0,pup:1,shake:0,gx:0,gy:0,gw:0,...o});
+const MOODS={
+  happy:F({}),
+  smug:F({tall:.13,curve:.5,lidL:.42,lidR:.42,slant:-.1,smirk:.75,blush:.1}),
+  caught:F({tall:.07,curve:.45,lidL:.55,lidR:.12,slant:-.08,smirk:1,blush:.9,gx:.95,gy:.35,gw:1}),
+  sleepy:F({tall:-.33,curve:.3,lidL:1,lidR:1,blush:.5,gy:-.3,gw:1}),
+  // short reactions
+  surprised:F({tall:.06,curve:0,openM:.9,lidL:0,lidR:0,pup:.75}),
+  ouchL:F({tall:-.08,curve:-.9,lidL:1,lidR:.3,slant:-.35,blush:.6}),
+  ouchR:F({tall:-.08,curve:-.9,lidL:.3,lidR:1,slant:-.35,blush:.6}),
+  laugh:F({tall:.02,openM:1,lidL:1,lidR:1,joy:1,blush:.9,shake:1}),
+  dizzy:F({tall:-.2,curve:-.3,openM:.4,lidL:.2,lidR:.2,pup:.6}),
+  shy:F({tall:-.06,curve:.8,lidL:.35,lidR:.35,blush:1.3,gx:-.8,gy:-.7,gw:1}),
+  chomp:F({tall:.1,curve:.6,openM:1.3,lidL:.3,lidR:.3,slant:-.2,pup:1.1}),
+  strain:F({tall:.1,curve:-.7,lidL:0,lidR:0,slant:.2,pup:.65,gy:1,gw:1}),
+  angry:F({tall:.22,curve:-1.1,lidL:.45,lidR:.45,slant:-.6,blush:1.2,pup:.8}),
+  cuddle:F({tall:-.1,lidL:1,lidR:1,joy:1,blush:1.1})
+};
+const SAY={
+  happy:['Got any notes?','Feed me!'],smug:['I know everything.','Ask me anything. Go on.'],
+  caught:['I was testing you.','That was a trap. You passed.','I knew that. Obviously.','Hm. Your notes must be blurry.'],
+  sleepy:['Five more minutes…'],
+  eye:['Ow! My eye!','I need that one!','Rude.'],belly:['Hehe, stop!','That tickles!','Hahaha no!'],
+  head:['Bonk.','I just forgot chapter 3.','Everything is spinning…'],cheek:['Oh, stop it.','Hehe… hi.'],
+  mouth:['Nom. Tastes like finger.','Is that a note?','Chomp!'],side:['Hm?','Yes?','Boop yourself.'],
+  tip:['Not the antenna!','That is attached!'],snap:['Boing!','Never do that again. Do it again.'],
+  pull:['I am stretchy, not free!'],angry:['ENOUGH.','I am telling your professor.'],cuddle:['Mmm…','Okay, this is nice.'],eat:['Nom!','Tasty facts.','More!','Mmm, page 2.']
+};
+let mood='happy',flash=null,flashEnd=0,idle=0,pokes=[],down=false,moved=false,ptr=null;
+let now=0,blinkAt=2,blink=0,scale=1,slow=0;
+const cur={...MOODS.happy},lastSaid={},look=[0,0],anchor=[0,0],dent=[0,0];
+const spring=(k,c)=>({x:0,v:0,to:0,k,c,step(dt){this.v+=((this.to-this.x)*this.k-this.v*this.c)*dt;this.x+=this.v*dt;return this.x}});
+const S={dent:spring(260,9),px:spring(170,8),py:spring(170,8),lx:spring(90,6),ly:spring(90,6),tx:spring(70,4),ty:spring(90,5),sq:spring(200,8)};
+let wob=0,holdTip=false,tipFrom=[0,0];
+// Teaching: g is how much it knows; w slides towards the chosen subject.
+let subj='bio',g=0;
+// The recipe card: for colour, skin, limbs and top, which subject each comes from. Tint makes siblings differ.
+const PURE={bio:{from:['bio','bio','bio','bio'],tint:[1,1,1]},ast:{from:['ast','ast','ast','ast'],tint:[1,1,1]}};
+const pick=a=>a[Math.floor(Math.random()*a.length)];
+function roll(){const c=pick(['bio','ast']),o=c==='bio'?'ast':'bio';   // body parts never match the colour, so it always reads as a mix
+  return{from:[c,pick([c,o]),o,pick([c,o])],tint:[0,1,2].map(()=>.82+Math.random()*.36)}}
+let mixCard=roll();const card=()=>PURE[subj]||mixCard;
+const now4={bio:[0,0,0,0],ast:[0,0,0,0]},tint=[1,1,1];
+const NAMES={bio:['green','see-through','reaching arms','leaves'],ast:['space purple','starry','a ring','a star tip']};
+const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
+const parts=x=>[ss(0,.65,x),ss(.15,.75,x),ss(.3,.92,x),ss(.55,1,x)]; // colour first, then skin, limbs, top
+function setGrow(v){g=Math.max(0,Math.min(1,v));$('grow').value=Math.round(g*100);
+  $('stage').textContent=(g<.05?'Newborn':g<.35?'Changing colour':g<.65?'Growing parts':g<.97?'Nearly there':'Fully grown')+', '+Math.round(g*100)+'%';
+  $('tip').textContent=subj!=='mix'?'Every spot reacts differently. Find them all.':g<.97?'A mix of both. Keep teaching to see what it becomes.':'It became: '+card().from.map((k,i)=>NAMES[k][i]).join(', ')+'.'}
+function setSubj(k){subj=k;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));$('again').hidden=k!=='mix';setGrow(g)}
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{setSubj(b.dataset.s);S.sq.v+=1.5}));
+$('again').addEventListener('click',()=>{idle=0;mixCard=roll();setMood('happy');setGrow(0);speak('happy')});
+$('mute').addEventListener('click',()=>{quiet=!quiet;$('mute').setAttribute('aria-pressed',quiet)});
+$('grow').addEventListener('input',e=>{idle=0;setGrow(e.target.value/100)});
+$('teach').addEventListener('click',()=>{idle=0;if(mood!=='happy')setMood('happy');setGrow(g>=1?0:g+.1);react('chomp',.4);speak('eat');S.sq.v+=2.4;S.tx.v+=4;wob=.35});
+
+function setMood(m){mood=m;flash=null;idle=0;
+  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
+  S.sq.v+=m==='caught'||m==='sleepy'?-1.6:1.6;S.tx.v+=2}
+document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{setMood(b.dataset.m);speak(b.dataset.m)}));
+function react(m,s){flash=m;flashEnd=now+s}
+let bubbleEnd=0;
+function say(k){const a=SAY[k];let i;do i=Math.floor(Math.random()*a.length);while(a.length>1&&i===lastSaid[k]);lastSaid[k]=i;
+  const m=Math.min(cv.clientWidth,cv.clientHeight*.8)/2;
+  $('bubble').style.top=Math.max(76,cv.clientHeight/2-m*.62-62)+'px';$('bubble').textContent=a[i];$('bubble').classList.add('on');bubbleEnd=now+1.9}
+// Voice: tiny synth notes [from Hz, to Hz, start, length]. No sound files needed.
+let ac=null,quiet=false;
+const VOICE={happy:[[420,640,0,.12],[640,820,.12,.14]],smug:[[330,300,0,.14],[300,390,.15,.22]],caught:[[520,430,0,.1],[430,560,.12,.1],[560,380,.24,.24]],sleepy:[[260,170,0,.6]],
+  eye:[[900,380,0,.2]],belly:[[620,760,0,.07],[680,840,.1,.07],[620,780,.2,.07],[700,900,.3,.1]],head:[[190,70,0,.18],[500,320,.2,.12],[420,260,.34,.16]],cheek:[[560,760,0,.22]],
+  mouth:[[300,520,0,.09],[160,90,.14,.09]],side:[[440,600,0,.1]],tip:[[380,760,0,.28]],snap:[[820,240,0,.1],[240,560,.1,.09],[560,300,.19,.12]],pull:[[240,430,0,.25]],angry:[[210,150,0,.16],[190,110,.18,.32]],cuddle:[[150,165,0,.3],[165,145,.32,.4]],eat:[[320,600,0,.08],[180,100,.12,.08],[200,110,.24,.08]]};
+function sound(k){if(quiet)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
+  const j=.94+Math.random()*.12;
+  for(const[f,t,at,len]of VOICE[k]){const o=ac.createOscillator(),v=ac.createGain(),b=ac.currentTime+at+.01;o.type='triangle';
+    o.frequency.setValueAtTime(f*j,b);o.frequency.exponentialRampToValueAtTime(t*j,b+len);
+    v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(.22,b+.015);v.gain.exponentialRampToValueAtTime(.0001,b+len);
+    o.connect(v).connect(ac.destination);o.start(b);o.stop(b+len+.02)}}catch{}}
+const speak=k=>{say(k);sound(k)};
+
+// Same camera as the shader: turns a screen point into a point on the blob's front.
+function world(e){const r=cv.getBoundingClientRect(),m=Math.min(r.width,r.height*.8)/2;
+  return[(e.clientX-r.left-r.width/2)/m*4.3/2.6,-(e.clientY-r.top-r.height/2)/m*4.3/2.6]}
+const onBody=([x,y])=>((x/1.12)**2+((y+.1-cur.tall*.7)/1.08)**2)<1;
+const tipRest=()=>[.12+S.lx.x,1.1+cur.tall*2.1+lift];
+function onTip([x,y]){const t=tipRest(),bx=t[0]+S.tx.x,by=t[1]+S.ty.x,ay=t[1]-.05,dx=bx,dy=by-ay,h=Math.max(0,Math.min(1,(x*dx+(y-ay)*dy)/(dx*dx+dy*dy||1)));
+  return Math.hypot(x-dx*h,y-ay-dy*h)<.2}
+let lift=0;
+// Which part of the face or body is under the finger, undoing the lean and squash like the shader does.
+function zone(x,y){const q=1+cur.tall+S.sq.x,fx=x-S.lx.x*.55-look[0]*.1,fy=(y-S.ly.x*.2-look[1]*.07-lift+1.05)/q-1.05-.1;
+  if(Math.hypot((Math.abs(fx)-.31)/.24,(fy-.1)/.26)<1)return fx<0?'eyeL':'eyeR';
+  if(Math.hypot(fx/.2,(fy+.26)/.13)<1)return'mouth';
+  if(Math.hypot((Math.abs(fx)-.58)/.17,(fy+.16)/.17)<1)return'cheek';
+  return fy>.4?'head':fy<-.38?'belly':'side'}
+const HIT={eyeL:['ouchL',1.3,'eye'],eyeR:['ouchR',1.3,'eye'],mouth:['chomp',.45,'mouth'],cheek:['shy',1.6,'cheek'],head:['dizzy',2,'head'],belly:['laugh',1.3,'belly'],side:['surprised',.5,'side']};
+let angryTill=0,downAt=0,cuddled=false;
+function poke(x,y){
+  dent[0]=x;dent[1]=y;S.dent.to=1;
+  if(mood==='sleepy')setMood('happy');
+  const z=zone(x,y);pokes=pokes.filter(t=>now-t<3);pokes.push(now);
+  if(now<angryTill||(pokes.length>7&&z!=='belly')){if(now>=angryTill)speak('angry');angryTill=now+2;react('angry',2);S.sq.v+=2.5;pokes=[];return}
+  const[f,sec,k]=HIT[z];react(f,sec);speak(k);
+  if(z==='head'){S.sq.v-=5.5;S.ty.v-=6;S.tx.v+=6}
+  else if(z==='mouth'){S.sq.v+=3}
+  else if(z==='belly'){S.tx.v+=4;wob=Math.max(wob,.35)}
+  else{S.lx.v-=(x||.1)*(z==='side'||z==='cheek'?4:7);S.sq.v-=1.6;S.tx.v+=x>0?-5:5}
+}
+cv.addEventListener('pointerdown',e=>{const w=world(e);ptr=w;idle=0;
+  if(onTip(w)){holdTip=true;tipFrom=[w[0]-S.tx.x,w[1]-S.ty.x];try{cv.setPointerCapture(e.pointerId)}catch{}if(mood==='sleepy')setMood('happy');react('strain',.4);speak('tip');return}
+  if(!onBody(w))return;
+  down=true;moved=false;cuddled=false;downAt=now;anchor[0]=w[0];anchor[1]=w[1];S.px.x=S.py.x=S.px.v=S.py.v=0;try{cv.setPointerCapture(e.pointerId)}catch{}poke(...w)});
+cv.addEventListener('pointermove',e=>{ptr=world(e);idle=0;
+  if(holdTip){let x=ptr[0]-tipFrom[0],y=ptr[1]-tipFrom[1];const l=Math.hypot(x,y),k=l>0?1.3*(1-Math.exp(-l/1.3))/l:0;S.tx.to=x*k;S.ty.to=Math.max(-.6,y*k);react('strain',.3);return}
+  if(!down)return;
+  let x=ptr[0]-anchor[0],y=ptr[1]-anchor[1];const l=Math.hypot(x,y);
+  if(l>.12&&!moved){moved=true;speak('pull')}
+  if(moved){const k=l>0?1.6*(1-Math.exp(-l/1.6))/l:0;S.px.to=x*k;S.py.to=y*k;S.dent.to=0;react('strain',.3)}});
+function release(){if(holdTip){holdTip=false;if(Math.hypot(S.tx.x,S.ty.x)>.35){speak('snap');react('dizzy',.9)}S.sq.v+=S.ty.x;S.lx.v-=S.tx.x*2}if(!down)return;down=false;const l=Math.hypot(S.px.x,S.py.x);
+  S.dent.to=S.px.to=S.py.to=0;if(moved){sound('snap');wob=Math.min(1,l);S.sq.v+=l*1.5;S.lx.v-=S.px.x*4}}
+for(const t of['pointerup','pointercancel','lostpointercapture'])cv.addEventListener(t,release);
+cv.addEventListener('pointerleave',()=>{if(!down)ptr=null});
+cv.addEventListener('keydown',e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();idle=0;poke(0,-.65);setTimeout(()=>{if(!down)S.dent.to=0},130)}});
+
+let U=null,prog;
+function init(){
+  const sh=(t,s)=>{const o=gl.createShader(t);gl.shaderSource(o,s);gl.compileShader(o);if(!gl.getShaderParameter(o,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(o));gl.attachShader(prog,o)};
+  prog=gl.createProgram();sh(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');sh(gl.FRAGMENT_SHADER,$('fs').textContent.trim());
+  gl.linkProgram(prog);if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+  gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
+  const a=gl.getAttribLocation(prog,'a');gl.enableVertexAttribArray(a);gl.vertexAttribPointer(a,2,gl.FLOAT,false,0,0);
+  U=new Proxy({},{get:(o,k)=>k in o?o[k]:o[k]=gl.getUniformLocation(prog,k)});
+}
+function size(){const d=Math.min(devicePixelRatio||1,1.6)*scale,w=Math.max(1,Math.round(cv.clientWidth*d)),h=Math.max(1,Math.round(cv.clientHeight*d));
+  if(cv.width!==w||cv.height!==h){cv.width=w;cv.height=h}gl.viewport(0,0,w,h)}
+
+function update(dt){
+  now+=dt;idle+=dt;
+  if(idle>25&&mood!=='sleepy'){setMood('sleepy');}
+  if(flash&&now>flashEnd)flash=null;
+  if(bubbleEnd&&now>bubbleEnd){bubbleEnd=0;$('bubble').classList.remove('on')}
+  if(holdTip||(down&&moved))react('strain',.15);
+  if(down&&!moved&&now-downAt>.75){S.dent.to=.3;react('cuddle',.5);if(!cuddled){cuddled=true;pokes=[];speak('cuddle')}}
+  const m=MOODS[flash||mood],e=1-Math.exp(-dt*(flash?20:8));
+  for(const k in cur)cur[k]+=(m[k]-cur[k])*e;
+  if(now>blinkAt){blink=1;blinkAt=now+(Math.random()<.2?.28:2+Math.random()*3.5)}
+  blink=Math.max(0,blink-dt*6);
+  let lx=0,ly=0;
+  if(ptr){lx=Math.max(-1,Math.min(1,ptr[0]/1.3));ly=Math.max(-1,Math.min(1,(ptr[1]-.2)/1.3))}
+  else if(!still.matches){lx=Math.sin(now*.6)*Math.sin(now*.23)*.9;ly=Math.sin(now*.41)*.35}
+  lx+=(m.gx-lx)*m.gw;ly+=(m.gy-ly)*m.gw;
+  if(flash==='dizzy'&&!still.matches){lx=Math.cos(now*13);ly=Math.sin(now*13)}
+  const l=1-Math.exp(-dt*(flash==='dizzy'?30:10));look[0]+=(lx-look[0])*l;look[1]+=(ly-look[1])*l;
+  S.lx.to=look[0]*.07+S.px.x*.2;S.ly.to=S.py.x*.16;const pt=parts(g),cd=card(),ez=1-Math.exp(-dt*3.5);
+  for(let i=0;i<4;i++)for(const k in now4)now4[k][i]+=((cd.from[i]===k?pt[i]:0)-now4[k][i])*ez;
+  for(let i=0;i<3;i++)tint[i]+=(1+(cd.tint[i]-1)*pt[0]-tint[i])*ez;
+  lift=now4.ast[2]*(.17+(still.matches?0:Math.sin(now*1.6)*.05))*(mood==='sleepy'?.25:1);
+  S.tx.k=S.ty.k=holdTip?320:85;S.tx.c=S.ty.c=holdTip?24:4.5;
+  if(!holdTip){S.tx.to=-S.lx.x*.6;S.ty.to=-S.sq.x*.4}
+  // small fixed steps keep the springs steady when frames are slow
+  for(let r=dt;r>0;r-=.008){const h=Math.min(r,.008);for(const k in S)S[k].step(h)}
+  wob*=Math.exp(-dt*3.2);
+}
+function draw(){
+  const calm=still.matches,sleep=mood==='sleepy';
+  const breath=calm?0:Math.sin(now*(sleep?1.3:2.3))*(sleep?.045:.022);
+  size();
+  gl.uniform2f(U.res,cv.width,cv.height);gl.uniform2f(U.look,...look);
+  gl.uniform2f(U.pull,S.px.x,S.py.x);gl.uniform2f(U.anchor,...anchor);
+  gl.uniform2f(U.tip,S.tx.x,S.ty.x);gl.uniform2f(U.lean,S.lx.x,S.ly.x);
+  gl.uniform3f(U.dent,dent[0],dent[1],S.dent.x);
+  gl.uniform4f(U.bio,...now4.bio);gl.uniform4f(U.ast,...now4.ast);gl.uniform3f(U.tint,...tint);gl.uniform1f(U.lift,lift);
+  gl.uniform1f(U.time,now%600);gl.uniform1f(U.breath,breath);
+  gl.uniform1f(U.tall,Math.max(-.5,Math.min(.45,cur.tall+S.sq.x+(calm?0:cur.shake*Math.sin(now*30)*.035))));gl.uniform1f(U.wob,calm?0:wob);
+  for(const k of['curve','openM','slant','smirk','blush','joy','pup'])gl.uniform1f(U[k],cur[k]);
+  const bl=Math.sin(blink*Math.PI);gl.uniform2f(U.lids,Math.max(cur.lidL,bl),Math.max(cur.lidR,bl));
+  gl.drawArrays(gl.TRIANGLES,0,3);
+}
+let last=0,n=0,since=0;
+function frame(t){
+  requestAnimationFrame(frame);
+  if(!last||t-last>1000){last=since=t;n=0;return}
+  update(Math.min(.05,(t-last)/1000));last=t;draw();n++;
+  if(t-since>1000){const f=n*1000/(t-since);n=0;since=t;
+    $('fps').textContent=`${Math.round(f)} frames a second, ${Math.round(scale*100)}% sharpness`;
+    // too slow twice in a row: draw fewer pixels
+    slow=f<48?slow+1:0;if(slow>1&&scale>.35){scale=Math.max(.35,scale*.8);slow=0}}
+}
+const fail=m=>{$('tip').textContent='The blob needs 3D graphics (WebGL), and this browser would not start it.';$('fps').textContent='';console.error(m)};
+cv.addEventListener('webglcontextlost',e=>{e.preventDefault();U=null});
+cv.addEventListener('webglcontextrestored',()=>location.reload());
+setGrow(0);
+const h=window.claude?.hot;h?.snapshot?.(()=>({g,subj,mood,mixCard}));
+const boot=d=>{if(d&&/^(bio|ast|mix)$/.test(d.subj)){if(d.mixCard)mixCard=d.mixCard;setSubj(d.subj);setGrow(+d.g||0);if(d.mood in MOODS)setMood(d.mood)}};
+if(h?.ready)h.ready(boot);else boot(h?.data);
+if(!gl)fail('no webgl');else try{init();requestAnimationFrame(frame)}catch(e){fail(e)}
+}
+</script>
+</body>
+</html>

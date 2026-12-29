@@ -1,11 +1,20 @@
-# Note eater
+# Note eater: the creature
 
-A study app idea: a little creature eats your notes, gets things wrong, and you catch its mistakes. The more you teach it, the more it grows.
+A 3D jelly blob you can poke, pull and teach. It is one web page (`index.html`) with no install and no build step.
 
-This is an early start. Each piece is built on its own branch and joined here later.
+## Try it
 
-| Branch | What it is | State |
-| --- | --- | --- |
-| `creature` | The blob itself: how it looks, moves, reacts and grows | Playable |
+Download `index.html` and open it in a browser, on a phone or a laptop.
 
-Ideas for later: personalities, reading your notes, catching wrong claims, an island of creatures.
+- Poke its eyes, belly, head, cheeks and mouth. Each reacts differently.
+- Pull its body or its antenna.
+- Hold a finger still on it.
+- Pick Biology, Astronomy or Both, then keep tapping **Teach it**. Both grows into a random mix.
+
+## How it works
+
+- **The blob** is a formula drawn on the graphics chip (the `fs` script). Shapes melt into each other, so new parts grow out of the body.
+- **The recipe card** (`PURE` and `roll()`) says which subject the colour, skin, limbs and top come from.
+- **Faces** (`MOODS`), **lines** (`SAY`) and **sounds** (`VOICE`) are plain lists you can edit.
+
+No notes are read yet, and nothing you do is sent anywhere. The page only loads its font from Google Fonts.
