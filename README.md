@@ -4,7 +4,7 @@ A 3D jelly blob you can poke, pull and teach. It is one web page (`index.html`) 
 
 ## Try it
 
-Download `index.html` and open it in a browser, on a phone or a laptop.
+**Play it here: https://faaz-kt.github.io/note-eater/** (phone or laptop)
 
 - Poke its eyes, belly, head, cheeks and mouth. Each reacts differently.
 - Pull its body or its antenna.
