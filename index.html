@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Note eater blob</title>
-<meta name="claude:search" content="A living 3D jelly blob creature you can play with. It breathes, blinks, watches your finger, reacts differently to a poke in the eye, belly, head, cheek or mouth, talks in little speech bubbles, and stretches when pulled. Teach it biology or astronomy and it slowly grows into a cell creature with soft reaching arms or a starry ringed one, or teach it both for a surprise hybrid. Buttons switch its mood between happy, smug, caught out and sleepy. Teal blob on a pink background; a virtual pet prototype.">
+<meta name="claude:search" content="A living 3D jelly blob creature you can play with. It breathes, blinks, watches your finger, reacts differently to a poke in the eye, belly, head, cheek or mouth, talks in little speech bubbles, and stretches when pulled. Teach it biology or astronomy and it slowly grows into a cell creature with soft reaching arms or a starry ringed one, or teach it both for a surprise hybrid. It is born cheeky, eager or gloomy, and each takes being corrected differently. Teal blob on a pink background; a virtual pet prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
 <style>
@@ -31,7 +31,7 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 #bubble.on{opacity:1;transform:none}
 #mute{position:absolute;top:14px;right:14px}
 @media(prefers-reduced-motion:reduce){#bubble{transition:none}}
-#teach{background:var(--ink);color:var(--bg)}
+#teach,#catch{background:#ffe45c;color:#3b0f22}
 #fps{font-size:14px}
 </style>
 </head>
@@ -39,13 +39,11 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 <canvas id="c" tabindex="0" role="img" aria-label="A teal jelly blob with big eyes. Press space to poke it."></canvas>
 <header><h1>Note eater</h1><p id="tip">Every spot reacts differently. Find them all.</p></header>
 <div id="bubble" aria-live="polite"></div>
-<button id="mute" aria-pressed="false">Mute</button>
+<button id="mute" aria-pressed="true">Sound on</button>
 <footer>
-<div class="row" role="group" aria-label="Subject"><button data-s="bio" aria-pressed="true">Biology</button><button data-s="ast" aria-pressed="false">Astronomy</button><button data-s="mix" aria-pressed="false">Both</button><button id="again" hidden>New one</button></div>
+<div class="row" role="group" aria-label="Subject"><button data-s="bio" aria-pressed="true">Biology</button><button data-s="ast" aria-pressed="false">Astronomy</button><button data-s="mix" aria-pressed="false">Both</button><button id="again">New one</button></div>
 <div class="row"><label for="grow"><span id="stage">Newborn</span><input id="grow" type="range" min="0" max="100" value="0"></label><button id="teach">Teach it</button></div>
-<div class="moods" role="group" aria-label="Mood">
-<button data-m="happy" aria-pressed="true">Happy</button><button data-m="smug" aria-pressed="false">Smug</button><button data-m="caught" aria-pressed="false">Caught out</button><button data-m="sleepy" aria-pressed="false">Sleepy</button>
-</div>
+<div class="row" role="group" aria-label="Personality"><button data-p="cheeky">Cheeky</button><button data-p="eager">Eager</button><button data-p="gloomy">Gloomy</button><button id="catch">Correct it</button></div>
 <p id="fps">Measuring speed</p>
 </footer>
 <script id="fs" type="x-shader">
@@ -223,7 +221,27 @@ const MOODS={
   chomp:F({tall:.1,curve:.6,openM:1.3,lidL:.3,lidR:.3,slant:-.2,pup:1.1}),
   strain:F({tall:.1,curve:-.7,lidL:0,lidR:0,slant:.2,pup:.65,gy:1,gw:1}),
   angry:F({tall:.22,curve:-1.1,lidL:.45,lidR:.45,slant:-.6,blush:1.2,pup:.8}),
-  cuddle:F({tall:-.1,lidL:1,lidR:1,joy:1,blush:1.1})
+  cuddle:F({tall:-.1,lidL:1,lidR:1,joy:1,blush:1.1}),
+  wow:F({tall:.16,curve:.5,openM:.75,lidL:0,lidR:0,pup:1.35,blush:.9}),
+  sad:F({tall:-.2,curve:-1,lidL:.42,lidR:.42,slant:.5,blush:.15,pup:1.15,gx:-.25,gy:-.9,gw:.9}),
+  bright:F({tall:.04,curve:1.1,lidL:.1,lidR:.1,slant:.22,blush:1.1,pup:1.25})
+};
+// A personality is a resting face, a voice, how it fidgets, and what it does when you correct it.
+const PERS={
+  cheeky:{base:F({curve:.7,smirk:.55,lidL:.3,lidR:.12,blush:.3}),pitch:1,pace:1,hop:0,breath:2.3,
+    fixed:[['caught',2.6,'caught'],['smug',2.2,'point']],
+    say:{happy:['Go on. Try to catch me out.','I already know this one.'],idle:['I could teach this class.','Bored. Quiz me.','I am never wrong. Usually.'],
+      point:['Point to you. For now.','Fine. We are even.']}},
+  eager:{base:F({tall:.06,curve:1.15,lidL:0,lidR:0,pup:1.22,blush:.6}),pitch:1.28,pace:.8,hop:1,breath:3.4,
+    fixed:[['surprised',1.1,'really'],['wow',2.6,'cool']],
+    say:{happy:['Hi! Hi! What are we learning?','New notes? For ME?'],idle:['Ooh, what is next?','Can we do one more page?','Did you know I know things now?'],
+      really:['Wait, really?!','I was wrong?!'],cool:['That is SO cool!','Teach me another one!','My brain grew!'],
+      eye:['Ow! Hehe. Again?'],side:['Hi!','Yes yes yes?'],head:['Wheee!','The facts are spinning!'],mouth:['Is it a fact? Nom!'],tip:['It stretches?!'],angry:['Okay okay! Break time!'],eat:['YUM. More!','I love this page!','Facts facts facts!']}},
+  gloomy:{base:F({tall:-.1,curve:-.45,lidL:.4,lidR:.4,slant:.3,blush:.1,gy:-.6,gw:.45}),pitch:.74,pace:1.35,hop:0,breath:1.5,
+    fixed:[['sad',2.6,'oh'],['bright',3,'better']],
+    say:{happy:['Oh. Hello.','More notes. I will try.'],idle:['*sigh*','It is probably raining.','I liked the last page.'],
+      oh:['Oh… I mixed it up again.','I thought I had it this time.'],better:['Oh! NOW it makes sense.','So that is why! Thank you.','I will remember this one.'],
+      cheer:['I still remember what you taught me.','Today is not so bad.'],eye:['Ow. Of course.'],side:['Yes…?','Oh, it is you.'],belly:['Heh. Oh. That was a laugh.'],head:['There goes chapter 3.'],mouth:['Chewy.'],tip:['Careful. I only have one.'],angry:['Please. I am very squishy.'],cuddle:['…stay a bit.','This helps.'],eat:['Not bad, actually.','Hm. Tasty.','I might like this one.']}}
 };
 const SAY={
   happy:['Got any notes?','Feed me!'],smug:['I know everything.','Ask me anything. Go on.'],
@@ -235,9 +253,12 @@ const SAY={
   tip:['Not the antenna!','That is attached!'],snap:['Boing!','Never do that again. Do it again.'],
   pull:['I am stretchy, not free!'],angry:['ENOUGH.','I am telling your professor.'],cuddle:['Mmm…','Okay, this is nice.'],eat:['Nom!','Tasty facts.','More!','Mmm, page 2.']
 };
+let pers=['cheeky','eager','gloomy'][Math.floor(Math.random()*3)],cheerTill=0,queue=[],chatAt=9;
+// The resting face depends on who it is. A gloomy one stays cheerful for a while after you help.
+const faceOf=k=>k!=='happy'?MOODS[k]:pers==='gloomy'&&now<cheerTill?MOODS.bright:PERS[pers].base;
 let mood='happy',flash=null,flashEnd=0,idle=0,pokes=[],down=false,moved=false,ptr=null;
 let now=0,blinkAt=2,blink=0,scale=1,slow=0;
-const cur={...MOODS.happy},lastSaid={},look=[0,0],anchor=[0,0],dent=[0,0];
+const cur={...PERS[pers].base},lastSaid={},look=[0,0],anchor=[0,0],dent=[0,0];
 const spring=(k,c)=>({x:0,v:0,to:0,k,c,step(dt){this.v+=((this.to-this.x)*this.k-this.v*this.c)*dt;this.x+=this.v*dt;return this.x}});
 const S={dent:spring(260,9),px:spring(170,8),py:spring(170,8),lx:spring(90,6),ly:spring(90,6),tx:spring(70,4),ty:spring(90,5),sq:spring(200,8)};
 let wob=0,holdTip=false,tipFrom=[0,0];
@@ -256,33 +277,51 @@ const parts=x=>[ss(0,.65,x),ss(.15,.75,x),ss(.3,.92,x),ss(.55,1,x)]; // colour f
 function setGrow(v){g=Math.max(0,Math.min(1,v));$('grow').value=Math.round(g*100);
   $('stage').textContent=(g<.05?'Newborn':g<.35?'Changing colour':g<.65?'Growing parts':g<.97?'Nearly there':'Fully grown')+', '+Math.round(g*100)+'%';
   $('tip').textContent=subj!=='mix'?'Every spot reacts differently. Find them all.':g<.97?'A mix of both. Keep teaching to see what it becomes.':'It became: '+card().from.map((k,i)=>NAMES[k][i]).join(', ')+'.'}
-function setSubj(k){subj=k;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));$('again').hidden=k!=='mix';setGrow(g)}
+function setSubj(k){subj=k;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));setGrow(g)}
 document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{setSubj(b.dataset.s);S.sq.v+=1.5}));
-$('again').addEventListener('click',()=>{idle=0;mixCard=roll();setMood('happy');setGrow(0);speak('happy')});
-$('mute').addEventListener('click',()=>{quiet=!quiet;$('mute').setAttribute('aria-pressed',quiet)});
+$('again').addEventListener('click',()=>{idle=0;mixCard=roll();setPers(pick(['cheeky','eager','gloomy']));setMood('happy');setGrow(0);speak('happy')});
+$('mute').addEventListener('click',()=>{quiet=!quiet;label();if(!quiet){wake();sound('happy')}});
 $('grow').addEventListener('input',e=>{idle=0;setGrow(e.target.value/100)});
-$('teach').addEventListener('click',()=>{idle=0;if(mood!=='happy')setMood('happy');setGrow(g>=1?0:g+.1);react('chomp',.4);speak('eat');S.sq.v+=2.4;S.tx.v+=4;wob=.35});
+$('teach').addEventListener('click',()=>{idle=0;queue=[];if(mood!=='happy')setMood('happy');setGrow(g>=1?0:g+.1);react('chomp',.4);speak('eat');S.sq.v+=2.4;S.tx.v+=4;wob=.35});
 
 function setMood(m){mood=m;flash=null;idle=0;
-  document.querySelectorAll('[data-m]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m===m));
   S.sq.v+=m==='caught'||m==='sleepy'?-1.6:1.6;S.tx.v+=2}
-document.querySelectorAll('[data-m]').forEach(b=>b.addEventListener('click',()=>{setMood(b.dataset.m);speak(b.dataset.m)}));
+function setPers(p){pers=p;cheerTill=0;queue=[];chatAt=now+8;document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p))}
+document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{setPers(b.dataset.p);setMood('happy');speak('happy')}));
+// Being corrected plays out in two beats: the first reaction, then how it really feels.
+function corrected(){idle=0;angryTill=0;pokes=[];if(mood==='sleepy')setMood('happy');let t=now;queue=PERS[pers].fixed.map(([f,s,k])=>{const q={at:t,f,s,k};t+=s;return q});
+  if(pers==='gloomy')cheerTill=t+25;chatAt=t+9}
+$('catch').addEventListener('click',corrected);
 function react(m,s){flash=m;flashEnd=now+s}
 let bubbleEnd=0;
-function say(k){const a=SAY[k];let i;do i=Math.floor(Math.random()*a.length);while(a.length>1&&i===lastSaid[k]);lastSaid[k]=i;
+function say(k){const a=PERS[pers].say[k]||SAY[k];let i;do i=Math.floor(Math.random()*a.length);while(a.length>1&&i===lastSaid[k]);lastSaid[k]=i;
   const m=Math.min(cv.clientWidth,cv.clientHeight*.8)/2;
   $('bubble').style.top=Math.max(76,cv.clientHeight/2-m*.62-62)+'px';$('bubble').textContent=a[i];$('bubble').classList.add('on');bubbleEnd=now+1.9}
 // Voice: tiny synth notes [from Hz, to Hz, start, length]. No sound files needed.
-let ac=null,quiet=false;
+let ac=null,out=null,quiet=false;
 const VOICE={happy:[[420,640,0,.12],[640,820,.12,.14]],smug:[[330,300,0,.14],[300,390,.15,.22]],caught:[[520,430,0,.1],[430,560,.12,.1],[560,380,.24,.24]],sleepy:[[260,170,0,.6]],
   eye:[[900,380,0,.2]],belly:[[620,760,0,.07],[680,840,.1,.07],[620,780,.2,.07],[700,900,.3,.1]],head:[[190,70,0,.18],[500,320,.2,.12],[420,260,.34,.16]],cheek:[[560,760,0,.22]],
-  mouth:[[300,520,0,.09],[160,90,.14,.09]],side:[[440,600,0,.1]],tip:[[380,760,0,.28]],snap:[[820,240,0,.1],[240,560,.1,.09],[560,300,.19,.12]],pull:[[240,430,0,.25]],angry:[[210,150,0,.16],[190,110,.18,.32]],cuddle:[[150,165,0,.3],[165,145,.32,.4]],eat:[[320,600,0,.08],[180,100,.12,.08],[200,110,.24,.08]]};
-function sound(k){if(quiet)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();ac.resume();
-  const j=.94+Math.random()*.12;
-  for(const[f,t,at,len]of VOICE[k]){const o=ac.createOscillator(),v=ac.createGain(),b=ac.currentTime+at+.01;o.type='triangle';
-    o.frequency.setValueAtTime(f*j,b);o.frequency.exponentialRampToValueAtTime(t*j,b+len);
-    v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(.22,b+.015);v.gain.exponentialRampToValueAtTime(.0001,b+len);
-    o.connect(v).connect(ac.destination);o.start(b);o.stop(b+len+.02)}}catch{}}
+  mouth:[[300,520,0,.09],[160,90,.14,.09]],side:[[440,600,0,.1]],tip:[[380,760,0,.28]],snap:[[820,240,0,.1],[240,560,.1,.09],[560,300,.19,.12]],
+  point:[[330,300,0,.14],[300,390,.15,.22]],really:[[520,900,0,.2],[640,980,.24,.18]],cool:[[520,700,0,.09],[660,880,.1,.09],[820,1100,.2,.2]],oh:[[430,300,0,.34],[320,220,.4,.4]],better:[[340,420,0,.16],[420,560,.18,.16],[560,760,.36,.26]],pull:[[240,430,0,.25]],angry:[[210,150,0,.16],[190,110,.18,.32]],cuddle:[[150,165,0,.3],[165,145,.32,.4]],eat:[[320,600,0,.08],[180,100,.12,.08],[200,110,.24,.08]]};
+// Browsers keep audio asleep until a tap or key press, so wake it on each one until it runs.
+function wake(){if(quiet)return;try{
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.9;
+    const lim=ac.createDynamicsCompressor();out.connect(lim).connect(ac.destination);
+    // a far too quiet hum keeps speakers from dozing off and swallowing short sounds
+    const hum=ac.createOscillator(),hg=ac.createGain();hum.frequency.value=30;hg.gain.value=.0004;hum.connect(hg).connect(out);hum.start();
+    ac.onstatechange=label}
+  if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){console.warn('sound',e)}}
+function label(){$('mute').textContent=quiet?'Sound off':ac&&ac.state!=='running'?'Tap for sound':'Sound on';$('mute').setAttribute('aria-pressed',!quiet)}
+for(const t of['pointerdown','pointerup','click','keydown'])document.addEventListener(t,wake,true);
+document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
+function sound(k){if(quiet||!ac||!VOICE[k])return;const asked=performance.now();
+  if(ac.state==='running')play(k);else ac.resume().then(()=>{if(performance.now()-asked<700)play(k)}).catch(()=>{})}
+function play(k){const P=PERS[pers],j=P.pitch*(.95+Math.random()*.1);
+  for(const[f,t,at,len]of VOICE[k])for(const[type,mul,vol]of[['triangle',1,.55],['sine',2,.22]]){   // the octave above carries on small speakers
+    const o=ac.createOscillator(),v=ac.createGain(),b=ac.currentTime+at*P.pace+.03,L=len*P.pace*1.25;o.type=type;
+    o.frequency.setValueAtTime(f*j*mul,b);o.frequency.exponentialRampToValueAtTime(t*j*mul,b+L);
+    v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(vol,b+.015);v.gain.setValueAtTime(vol,b+L*.45);v.gain.exponentialRampToValueAtTime(.0001,b+L);
+    o.connect(v).connect(out);o.start(b);o.stop(b+L+.02)}}
 const speak=k=>{say(k);sound(k)};
 
 // Same camera as the shader: turns a screen point into a point on the blob's front.
@@ -300,9 +339,10 @@ function zone(x,y){const q=1+cur.tall+S.sq.x,fx=x-S.lx.x*.55-look[0]*.1,fy=(y-S.
   if(Math.hypot((Math.abs(fx)-.58)/.17,(fy+.16)/.17)<1)return'cheek';
   return fy>.4?'head':fy<-.38?'belly':'side'}
 const HIT={eyeL:['ouchL',1.3,'eye'],eyeR:['ouchR',1.3,'eye'],mouth:['chomp',.45,'mouth'],cheek:['shy',1.6,'cheek'],head:['dizzy',2,'head'],belly:['laugh',1.3,'belly'],side:['surprised',.5,'side']};
-let angryTill=0,downAt=0,cuddled=false;
+let hopAt=2,angryTill=0,downAt=0,cuddled=false;
 function poke(x,y){
   dent[0]=x;dent[1]=y;S.dent.to=1;
+  queue=[];chatAt=now+8;
   if(mood==='sleepy')setMood('happy');
   const z=zone(x,y);pokes=pokes.filter(t=>now-t<3);pokes.push(now);
   if(now<angryTill||(pokes.length>7&&z!=='belly')){if(now>=angryTill)speak('angry');angryTill=now+2;react('angry',2);S.sq.v+=2.5;pokes=[];return}
@@ -347,8 +387,12 @@ function update(dt){
   if(flash&&now>flashEnd)flash=null;
   if(bubbleEnd&&now>bubbleEnd){bubbleEnd=0;$('bubble').classList.remove('on')}
   if(holdTip||(down&&moved))react('strain',.15);
-  if(down&&!moved&&now-downAt>.75){S.dent.to=.3;react('cuddle',.5);if(!cuddled){cuddled=true;pokes=[];speak('cuddle')}}
-  const m=MOODS[flash||mood],e=1-Math.exp(-dt*(flash?20:8));
+  if(down&&!moved&&now-downAt>.75){S.dent.to=.3;react('cuddle',.5);if(!cuddled){cuddled=true;pokes=[];speak('cuddle');if(pers==='gloomy')cheerTill=now+20}}
+  while(queue.length&&now>=queue[0].at){const q=queue.shift();react(q.f,q.s);speak(q.k);S.sq.v+=q.f==='sad'?-1.5:2.5;S.tx.v+=3}
+  if(now>chatAt){chatAt=now+10+Math.random()*7;if(!flash&&!down&&!holdTip&&mood!=='sleepy'){say(pers==='gloomy'&&now<cheerTill?'cheer':'idle');idle<25&&(S.sq.v+=pers==='gloomy'?-.8:.8)}}
+  // eager ones cannot sit still
+  if(PERS[pers].hop&&mood!=='sleepy'&&!down&&!holdTip&&!still.matches&&now>hopAt){hopAt=now+1.1+Math.random()*2.2;S.sq.v+=1.9;S.tx.v+=Math.random()<.5?4:-4}
+  const m=faceOf(flash||mood),e=1-Math.exp(-dt*(flash?20:8));
   for(const k in cur)cur[k]+=(m[k]-cur[k])*e;
   if(now>blinkAt){blink=1;blinkAt=now+(Math.random()<.2?.28:2+Math.random()*3.5)}
   blink=Math.max(0,blink-dt*6);
@@ -370,7 +414,7 @@ function update(dt){
 }
 function draw(){
   const calm=still.matches,sleep=mood==='sleepy';
-  const breath=calm?0:Math.sin(now*(sleep?1.3:2.3))*(sleep?.045:.022);
+  const breath=calm?0:Math.sin(now*(sleep?1.3:PERS[pers].breath))*(sleep?.045:.022);
   size();
   gl.uniform2f(U.res,cv.width,cv.height);gl.uniform2f(U.look,...look);
   gl.uniform2f(U.pull,S.px.x,S.py.x);gl.uniform2f(U.anchor,...anchor);
@@ -396,9 +440,9 @@ function frame(t){
 const fail=m=>{$('tip').textContent='The blob needs 3D graphics (WebGL), and this browser would not start it.';$('fps').textContent='';console.error(m)};
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();U=null});
 cv.addEventListener('webglcontextrestored',()=>location.reload());
-setGrow(0);
-const h=window.claude?.hot;h?.snapshot?.(()=>({g,subj,mood,mixCard}));
-const boot=d=>{if(d&&/^(bio|ast|mix)$/.test(d.subj)){if(d.mixCard)mixCard=d.mixCard;setSubj(d.subj);setGrow(+d.g||0);if(d.mood in MOODS)setMood(d.mood)}};
+setGrow(0);setPers(pers);
+const h=window.claude?.hot;h?.snapshot?.(()=>({g,subj,mood,mixCard,pers}));
+const boot=d=>{if(d&&/^(bio|ast|mix)$/.test(d.subj)){if(d.mixCard)mixCard=d.mixCard;if(d.pers in PERS)setPers(d.pers);setSubj(d.subj);setGrow(+d.g||0);if(d.mood in MOODS)setMood(d.mood)}};
 if(h?.ready)h.ready(boot);else boot(h?.data);
 if(!gl)fail('no webgl');else try{init();requestAnimationFrame(frame)}catch(e){fail(e)}
 }
