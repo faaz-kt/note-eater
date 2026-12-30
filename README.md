@@ -9,14 +9,17 @@ A 3D jelly blob you can poke, pull and teach. It is one web page (`index.html`) 
 - Poke its eyes, belly, head, cheeks and mouth. Each reacts differently.
 - Pull its body or its antenna.
 - Hold a finger still on it.
-- Pick Biology, Astronomy or Both, then keep tapping **Teach it**. Both grows into a random mix.
-- It is born cheeky, eager or gloomy. Tap **Correct it** to see how each one takes being wrong.
+- Tap **Start a round**. It makes five claims, some wrong. Catch each mistake, then fix it.
+- Every topic you get right makes it grow. **See its brain** shows how well it knows each one.
+- Pick Biology, Astronomy or Both. Both grows into a random mix.
+- It is born cheeky, eager or gloomy, and each takes being corrected differently.
 
 ## How it works
 
 - **The blob** is a formula drawn on the graphics chip (the `fs` script). Shapes melt into each other, so new parts grow out of the body.
 - **The recipe card** (`PURE` and `roll()`) says which subject the colour, skin, limbs and top come from.
 - **Personalities** (`PERS`) set the resting face, voice, fidgets and reaction to being corrected.
-- **Faces** (`MOODS`), **lines** (`SAY`) and **sounds** (`VOICE`) are plain lists you can edit.
+- **The facts** (`NOTES`) hold each true line, its wrong version, and the question that fixes it. They are written by hand for now.
+- **Faces** (`MOODS`), **lines** (`SAY`) and **sounds** (`FX`, `babble`) can all be edited. Every sound is made by the page, with no audio files.
 
-No notes are read yet, and nothing you do is sent anywhere. The page only loads its font from Google Fonts.
+It cannot read your own notes yet. Progress is saved only in your browser, and nothing you do is sent anywhere. The page only loads its font from Google Fonts.

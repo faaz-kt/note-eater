@@ -3,22 +3,21 @@
 <head>
 <meta charset="utf-8">
 <title>Note eater blob</title>
-<meta name="claude:search" content="A living 3D jelly blob creature you can play with. It breathes, blinks, watches your finger, reacts differently to a poke in the eye, belly, head, cheek or mouth, talks in little speech bubbles, and stretches when pulled. Teach it biology or astronomy and it slowly grows into a cell creature with soft reaching arms or a starry ringed one, or teach it both for a surprise hybrid. It is born cheeky, eager or gloomy, and each takes being corrected differently. Teal blob on a pink background; a virtual pet prototype.">
+<meta name="claude:search" content="A living 3D jelly blob creature you can play with. It breathes, blinks, watches your finger, reacts differently to a poke in the eye, belly, head, cheek or mouth, talks in little speech bubbles, and stretches when pulled. It makes claims about your notes, some of them wrong, and you catch and fix its mistakes in short quiz rounds. As you do, it slowly grows into a cell creature with soft reaching arms or a starry ringed one, or teach it both for a surprise hybrid. It is born cheeky, eager or gloomy, and each takes being corrected differently. Teal blob on a pink background; a virtual pet prototype.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffa9b8,#3b0f22);--ink:light-dark(#3b0f22,#ffdbe2);--btn:light-dark(#ffd3da,#5e1d38)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;height:100vh;height:100svh;min-height:480px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
-canvas{position:absolute;top:0;left:0;width:100%;height:calc(100% - 130px);touch-action:none;cursor:grab;outline-offset:-6px}
+body{margin:0;height:100vh;height:100svh;min-height:580px;position:relative;overflow:hidden;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;-webkit-user-select:none;user-select:none}
+canvas{position:absolute;top:0;left:0;width:100%;height:calc(100% - 190px);touch-action:none;cursor:grab;outline-offset:-6px}
 canvas:active{cursor:grabbing}
 header{position:absolute;top:18px;left:20px;right:20px;pointer-events:none}
 h1{font-size:32px;line-height:1.05;font-weight:600;margin:0 0 4px}
 p{margin:0}
 footer{position:absolute;bottom:16px;left:12px;right:12px;text-align:center;pointer-events:none}
 .moods{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;margin-bottom:10px}
-[hidden]{display:none!important}
 button{white-space:nowrap;pointer-events:auto;font:inherit;color:var(--ink);background:var(--btn);border:0;border-radius:22px;min-height:44px;padding:0 15px;cursor:pointer}
 button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 button:focus-visible,canvas:focus-visible{outline:3px solid var(--ink)}
@@ -31,21 +30,51 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 #bubble.on{opacity:1;transform:none}
 #mute{position:absolute;top:14px;right:14px}
 @media(prefers-reduced-motion:reduce){#bubble{transition:none}}
-#teach,#catch{background:#ffe45c;color:#3b0f22}
+#meter{flex:1;text-align:left;font-size:14px}
+#bar{height:10px;border-radius:5px;background:var(--btn);margin-top:4px;overflow:hidden}
+#bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:5px;transition:width .5s}
+#grow{flex:1;width:auto}
+#brain,#start{flex:1}
+#tools{min-height:32px;padding:0 10px;background:none;font-size:14px;text-decoration:underline}
+#home,#game{min-height:204px;max-width:440px;margin:0 auto;display:flex;flex-direction:column;justify-content:flex-end}
+#game .row,#home>.row,#lab .row{width:100%}
+#game:empty{display:none}
+#tools{align-self:center}
+#card{background:light-dark(#fff,#ffe9ed);color:#3b0f22;border-radius:18px;padding:12px 16px;margin-bottom:8px;font-size:18px;line-height:1.3;text-align:left;pointer-events:auto;outline:0}
+#card small{display:block;font-size:14px;margin-bottom:3px;opacity:.75}
+#game .row button{flex:1}
+#game .opts{display:grid;gap:6px;margin-bottom:8px;pointer-events:auto}
+#notes{border:0;border-radius:22px;padding:20px;width:min(440px,calc(100% - 28px));max-height:84%;overflow:auto;background:light-dark(#fff,#4d1730);color:var(--ink)}
+#notes::backdrop{background:#3b0f2299}
+#notes h2{outline:0;margin:0;font-size:24px;line-height:1.1;font-weight:600}
+#notes ul{list-style:none;padding:0;margin:12px 0}
+#notes li{padding:9px 0;border-top:1px solid var(--btn)}
+#notes li small{display:block;font-size:14px;font-weight:600}
+#start,.go,#teach,#catch{background:#ffe45c;color:#3b0f22}
 #fps{font-size:14px}
+[hidden]{display:none!important}
 </style>
 </head>
 <body>
 <canvas id="c" tabindex="0" role="img" aria-label="A teal jelly blob with big eyes. Press space to poke it."></canvas>
-<header><h1>Note eater</h1><p id="tip">Every spot reacts differently. Find them all.</p></header>
+<header><h1>Note eater</h1><p id="tip">It mixes up your notes. Catch it.</p></header>
 <div id="bubble" aria-live="polite"></div>
 <button id="mute" aria-pressed="true">Sound on</button>
 <footer>
+<div id="game"></div>
+<div id="home">
 <div class="row" role="group" aria-label="Subject"><button data-s="bio" aria-pressed="true">Biology</button><button data-s="ast" aria-pressed="false">Astronomy</button><button data-s="mix" aria-pressed="false">Both</button><button id="again">New one</button></div>
-<div class="row"><label for="grow"><span id="stage">Newborn</span><input id="grow" type="range" min="0" max="100" value="0"></label><button id="teach">Teach it</button></div>
+<div class="row"><div id="meter"><span id="stage">Newborn</span><div id="bar"><i></i></div></div></div>
+<div class="row"><button id="brain">See its brain</button><button id="start">Start a round</button></div>
+<button id="tools" aria-expanded="false">Test tools</button>
+<div id="lab" hidden>
+<div class="row"><input id="grow" type="range" min="0" max="100" value="0" aria-label="Growth"><button id="teach">Teach it</button></div>
 <div class="row" role="group" aria-label="Personality"><button data-p="cheeky">Cheeky</button><button data-p="eager">Eager</button><button data-p="gloomy">Gloomy</button><button id="catch">Correct it</button></div>
+</div>
+</div>
 <p id="fps">Measuring speed</p>
 </footer>
+<dialog id="notes" aria-labelledby="nt"><h2 id="nt" tabindex="-1" autofocus></h2><p id="ns"></p><ul id="nl"></ul><button id="nc">Close</button></dialog>
 <script id="fs" type="x-shader">
 precision highp float;
 uniform vec2 res,lids,look,pull,anchor,tip,lean;
@@ -241,15 +270,18 @@ const PERS={
   eager:{base:F({tall:.06,curve:1.15,lidL:0,lidR:0,pup:1.22,blush:.6}),pitch:1.28,pace:.8,hop:1,breath:3.4,
     fixed:[['surprised',1.1,'really'],['wow',2.6,'cool']],
     say:{happy:['Hi! Hi! What are we learning?','New notes? For ME?'],idle:['Ooh, what is next?','Can we do one more page?','Did you know I know things now?'],
+      told:['Yes! We know things!','I KNEW it! High five!'],gotcha:['Oh no, we both missed it!','Oops! I made that up!'],hey:['No wait, that one IS true!'],
       really:['Wait, really?!','I was wrong?!'],cool:['That is SO cool!','Teach me another one!','My brain grew!'],
       eye:['Ow! Hehe. Again?'],side:['Hi!','Yes yes yes?'],head:['Wheee!','The facts are spinning!'],mouth:['Is it a fact? Nom!'],tip:['It stretches?!'],angry:['Okay okay! Break time!'],eat:['YUM. More!','I love this page!','Facts facts facts!']}},
   gloomy:{base:F({tall:-.1,curve:-.45,lidL:.4,lidR:.4,slant:.3,blush:.1,gy:-.6,gw:.45}),pitch:.74,pace:1.35,hop:0,breath:1.5,
     fixed:[['sad',2.6,'oh'],['bright',3,'better']],
     say:{happy:['Oh. Hello.','More notes. I will try.'],idle:['*sigh*','It is probably raining.','I liked the last page.'],
+      told:['I got one right? Oh.','That is… nice.'],gotcha:['I was wrong. Now we both know.','Ah. It was not true. Sorry.'],hey:['I think that one was true…'],
       oh:['Oh… I mixed it up again.','I thought I had it this time.'],better:['Oh! NOW it makes sense.','So that is why! Thank you.','I will remember this one.'],
       cheer:['I still remember what you taught me.','Today is not so bad.'],eye:['Ow. Of course.'],side:['Yes…?','Oh, it is you.'],belly:['Heh. Oh. That was a laugh.'],head:['There goes chapter 3.'],mouth:['Chewy.'],tip:['Careful. I only have one.'],angry:['Please. I am very squishy.'],cuddle:['…stay a bit.','This helps.'],eat:['Not bad, actually.','Hm. Tasty.','I might like this one.']}}
 };
 const SAY={
+  told:['Told you.','Obviously I am right.','See? Genius.'],gotcha:['Gotcha! That one was wrong.','You believed me? Ha!'],hey:['Hey! That one was TRUE.','Excuse me. I was right.'],
   happy:['Got any notes?','Feed me!'],smug:['I know everything.','Ask me anything. Go on.'],
   caught:['I was testing you.','That was a trap. You passed.','I knew that. Obviously.','Hm. Your notes must be blurry.'],
   sleepy:['Five more minutes…'],
@@ -280,18 +312,84 @@ const now4={bio:[0,0,0,0],ast:[0,0,0,0]},tint=[1,1,1];
 const NAMES={bio:['green','see-through','reaching arms','leaves'],ast:['space purple','starry','a ring','a star tip']};
 const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 const parts=x=>[ss(0,.65,x),ss(.15,.75,x),ss(.3,.92,x),ss(.55,1,x)]; // colour first, then skin, limbs, top
-function setGrow(v){g=Math.max(0,Math.min(1,v));$('grow').value=Math.round(g*100);
+function setGrow(v){g=Math.max(0,Math.min(1,v));$('grow').value=Math.round(g*100);document.querySelector('#bar i').style.width=g*100+'%';
   $('stage').textContent=(g<.05?'Newborn':g<.35?'Changing colour':g<.65?'Growing parts':g<.97?'Nearly there':'Fully grown')+', '+Math.round(g*100)+'%';
-  $('tip').textContent=subj!=='mix'?'Every spot reacts differently. Find them all.':g<.97?'A mix of both. Keep teaching to see what it becomes.':'It became: '+card().from.map((k,i)=>NAMES[k][i]).join(', ')+'.'}
+  $('tip').textContent=subj!=='mix'?g>=.97?'You taught it everything here.':'It mixes up your notes. Catch it.':g<.97?'A mix of both. Keep catching mistakes to see what it becomes.':'It became: '+card().from.map((k,i)=>NAMES[k][i]).join(', ')+'.'}
 function setSubj(k){subj=k;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));setGrow(g)}
-document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{setSubj(b.dataset.s);S.sq.v+=1.5}));
-$('again').addEventListener('click',()=>{idle=0;mixCard=roll();setPers(pick(['cheeky','eager','gloomy']));setMood('happy');setGrow(0);speak('happy')});
+document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{setSubj(b.dataset.s);setGrow(known());save();S.sq.v+=1.5}));
+$('again').addEventListener('click',()=>{idle=0;mixCard=roll();setPers(pick(['cheeky','eager','gloomy']));setMood('happy');pts[subj]={};setGrow(0);save();speak('happy')});
 $('mute').addEventListener('click',()=>{quiet=!quiet;label();if(!quiet){wake();sound('happy')}});
 $('grow').addEventListener('input',e=>{idle=0;setGrow(e.target.value/100)});
 $('teach').addEventListener('click',()=>{idle=0;queue=[];if(mood!=='happy')setMood('happy');setGrow(g>=1?0:g+.1);react('chomp',.4);speak('eat');S.sq.v+=2.4;S.tx.v+=4;wob=.35});
 
 function setMood(m){mood=m;flash=null;idle=0;
   S.sq.v+=m==='caught'||m==='sleepy'?-1.6:1.6;S.tx.v+=2}
+// ---- what it has eaten: [topic, true line, wrong line, question, right answer, two wrong answers] ----
+const NOTES={
+bio:{title:'The cell',items:[
+ ['Mitochondria','Mitochondria make most of an animal cell\'s ATP.','Mitochondria make most of an animal cell\'s proteins.','What do mitochondria make most of?','ATP','Proteins','DNA'],
+ ['Ribosomes','Ribosomes build proteins by reading mRNA.','Ribosomes build proteins by reading DNA directly.','What do ribosomes read?','mRNA','DNA','Lipids'],
+ ['Cell membrane','The cell membrane is made of two layers of phospholipids.','The cell membrane is made of one layer of phospholipids.','How many phospholipid layers?','Two','One','Three'],
+ ['Bacteria','Bacteria have ribosomes but no nucleus.','Bacteria have a nucleus but no ribosomes.','What do bacteria lack?','A nucleus','Ribosomes','DNA'],
+ ['Osmosis','In osmosis, water moves towards the side with more solute.','In osmosis, water moves towards the side with less solute.','Which way does the water go?','Towards more solute','Towards less solute','Always downwards'],
+ ['Cells in pure water','An animal cell in pure water swells and can burst.','An animal cell in pure water shrinks and dries up.','What happens to it in pure water?','It swells and can burst','It shrinks','Nothing changes'],
+ ['Lysosomes','Lysosome enzymes work best in acid.','Lysosome enzymes work best in alkaline conditions.','What do lysosome enzymes like?','Acid','Alkaline','Neutral, like pure water'],
+ ['Leaf cells','Green leaf cells have chloroplasts and mitochondria.','Green leaf cells have chloroplasts instead of mitochondria.','Do green leaf cells have mitochondria?','Yes, as well as chloroplasts','No, never','Only at night'],
+ ['Golgi','The Golgi sorts and packs proteins to be sent out.','The Golgi copies the DNA before a cell divides.','What does the Golgi do?','Sorts and packs proteins','Copies DNA','Makes ATP'],
+ ['Active transport','Active transport uses energy to move things against their gradient.','Active transport moves things against their gradient without using energy.','Does active transport need energy?','Yes','No','Only in plants']]},
+ast:{title:'Stars and sky',items:[
+ ['The Sun','The Sun shines by fusing hydrogen into helium.','The Sun shines by burning hydrogen with oxygen.','What powers the Sun?','Fusing hydrogen','Burning hydrogen','Splitting uranium'],
+ ['Star colours','Blue stars are hotter than red stars.','Red stars are hotter than blue stars.','Which are hotter?','Blue stars','Red stars','They are the same'],
+ ['Star lifetimes','The heaviest stars live the shortest lives.','The heaviest stars live longest, because they have more fuel.','How long do the heaviest stars live?','The shortest','The longest','All stars live equally long'],
+ ['Light-year','A light-year is a distance.','A light-year is a length of time.','What does a light-year measure?','Distance','Time','Brightness'],
+ ['The Sun\'s end','The Sun will end up as a white dwarf.','The Sun will end up as a black hole.','What will the Sun become?','A white dwarf','A black hole','A neutron star'],
+ ['Seasons','Seasons happen because Earth\'s axis is tilted.','Seasons happen because Earth gets closer to the Sun in summer.','What causes the seasons?','Earth\'s tilt','Distance from the Sun','The Moon'],
+ ['Moon phases','The Moon has phases because we see its sunlit half from different angles.','The Moon has phases because Earth\'s shadow falls on it.','Why does the Moon have phases?','We see its lit half from different angles','Earth\'s shadow','Clouds on the Moon'],
+ ['Fusion\'s limit','Fusion in stars stops giving out energy at around iron.','Fusion in stars stops giving out energy at around helium.','Where does fusion stop paying off?','Around iron','Around helium','Around gold'],
+ ['Transits','A planet crossing its star makes the star look slightly dimmer.','A planet crossing its star makes the star look slightly brighter.','What does the star do during a transit?','Dims slightly','Brightens slightly','Turns blue'],
+ ['Redshift','Light from a galaxy moving away from us shifts towards red.','Light from a galaxy moving away from us shifts towards blue.','Which way does its light shift?','Towards red','Towards blue','It does not shift']]}};
+// Points per topic: agreeing with a true line gives 1, catching and fixing a wrong one gives 2. Two points = solid.
+let pts={bio:{},ast:{},mix:{}},R=null;
+const deck=()=>subj==='mix'?[0,1,2,3,4].flatMap(i=>[['bio',i],['ast',i+4]]):NOTES[subj].items.map((_,i)=>[subj,i]);
+const item=([k,i])=>NOTES[k].items[i],pid=([k,i])=>k+i,got=d=>pts[subj][pid(d)]||0;
+const known=()=>deck().reduce((n,d)=>n+got(d),0)/(deck().length*2);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const state=()=>({subj,pers,mixCard,pts,g,R});
+function save(){try{localStorage.setItem('note-eater',JSON.stringify({...state(),R:null}))}catch{}}
+function begin(){idle=0;const open=shuffle(deck()).sort((a,b)=>Math.min(got(a),2)-Math.min(got(b),2)).slice(0,5);shuffle(open);
+  // something half known always comes back wrong, so you cannot finish by just agreeing
+  const lie=open.map(d=>got(d)===1||Math.random()<.55);if(!lie.includes(true))lie[Math.floor(Math.random()*5)]=true;
+  if(!lie.includes(false)){const j=open.findIndex(d=>got(d)!==1);if(j>=0)lie[j]=false}
+  R={open,lie,n:0,step:'claim',caught:0,agreed:0,missed:[],msg:'',opts:[]};draw2(true)}
+function el(t,txt,o={}){const e=document.createElement(t);e.textContent=txt;Object.assign(e,o);return e}
+function draw2(voice){const G=$('game');G.textContent='';$('home').hidden=!!R;if(!R)return;
+  const card=el('div','',{id:'card',tabIndex:-1}),row=el('div','',{className:'row'});card.setAttribute('aria-live','polite');
+  const B=(t,f,go)=>{const b=el('button',t,{onclick:()=>{idle=0;f()}});if(go)b.className='go';return b};
+  if(R.step==='end'){const lies=R.lie.filter(Boolean).length;
+    card.append(el('small','Round over'),`You caught ${R.caught} of its ${lies} mistake${lies===1?'':'s'}. `+(R.missed.length?'Look again at: '+R.missed.join(', ')+'.':'Nothing got past you.'));
+    row.append(B('Done',()=>{R=null;draw2()}),B(known()>=1?'Play again':'Next round',begin,1));G.append(card,row)}
+  else{const it=item(R.open[R.n]),lie=R.lie[R.n];
+    if(R.step==='claim'){const line=it[lie?2:1];card.append(el('small',`It says (${R.n+1} of 5)`),line);
+      row.append(B('That is right',()=>answer(true)),B('That is wrong',()=>answer(false)));G.append(card,row);
+      if(voice){sound('claim',line);S.sq.v+=1.2}}
+    else if(R.step==='fix'){card.append(el('small','Caught it! Now fix it'),it[3]);const o=el('div','',{className:'opts'});R.opts.forEach(x=>o.append(B(x,()=>fix(x))));G.append(card,o)}
+    else{card.append(el('small',R.msg),it[1]);row.append(B(R.n===4?'See how you did':'Next',()=>{R.n++;R.step=R.n>4?'end':'claim';if(R.step==='end')speak('happy');draw2(R.step==='claim')},1));G.append(card,row)}}
+  card.focus({preventScroll:true})}
+function gain(n){const k=pid(R.open[R.n]);pts[subj][k]=Math.min(2,(pts[subj][k]||0)+n);setGrow(known());save()}
+function reply(msg,k,face){R.msg=msg;R.step='told';if(k){react(face,2);speak(k);S.sq.v+=2}draw2()}
+function answer(yes){const it=item(R.open[R.n]),lie=R.lie[R.n];queue=[];if(mood==='sleepy')setMood('happy');
+  if(yes&&!lie){R.agreed++;gain(1);reply('Yes, that is true','told','bright')}
+  else if(!yes&&lie){R.step='fix';R.opts=shuffle(it.slice(4));react('surprised',.9);sound('soft');S.sq.v+=2;draw2()}
+  else{R.missed.push(it[0]);yes?reply('It fooled you. Really:','gotcha',pers==='gloomy'?'sad':pers==='eager'?'surprised':'smug'):reply('That one was true','hey',pers==='gloomy'?'sad':'surprised')}}
+function fix(x){const it=item(R.open[R.n]);R.caught++;
+  if(x===it[4]){gain(2);corrected();reply('Exactly')}
+  else{gain(1);R.missed.push(it[0]);reply('Good catch, but it should be:','gotcha','surprised')}}
+$('start').addEventListener('click',begin);
+$('tools').addEventListener('click',()=>{const o=$('lab').hidden;$('lab').hidden=!o;$('tools').setAttribute('aria-expanded',o)});
+$('brain').addEventListener('click',()=>{const L=['Shaky','Getting there','Solid'];$('nt').textContent=subj==='mix'?'Cell and sky':NOTES[subj].title;
+  $('ns').textContent='These are the notes it ate, and how well it knows each one.';
+  $('nl').replaceChildren(...deck().map(d=>{const li=el('li','');li.append(el('small',item(d)[0]+': '+L[got(d)].toLowerCase()),item(d)[1]);return li}));$('notes').showModal()});
+$('nc').addEventListener('click',()=>$('notes').close());
 function setPers(p){pers=p;cheerTill=0;queue=[];chatAt=now+8;document.querySelectorAll('[data-p]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.p===p))}
 document.querySelectorAll('[data-p]').forEach(b=>b.addEventListener('click',()=>{setPers(b.dataset.p);setMood('happy');speak('happy')}));
 // Being corrected plays out in two beats: the first reaction, then how it really feels.
@@ -302,17 +400,17 @@ function react(m,s){flash=m;flashEnd=now+s}
 let bubbleEnd=0;
 function say(k){const a=PERS[pers].say[k]||SAY[k];let i;do i=Math.floor(Math.random()*a.length);while(a.length>1&&i===lastSaid[k]);lastSaid[k]=i;
   const m=Math.min(cv.clientWidth,cv.clientHeight*.8)/2;
-  $('bubble').style.top=Math.max(76,cv.clientHeight/2-m*.62-62)+'px';$('bubble').textContent=a[i];$('bubble').classList.add('on');bubbleEnd=now+1.9}
+  $('bubble').style.top=Math.max(76,cv.clientHeight/2-m*.62-62)+'px';$('bubble').textContent=a[i];$('bubble').classList.add('on');bubbleEnd=now+1.4+a[i].length*.045;return a[i]}
 // Voice: tiny synth notes [from Hz, to Hz, start, length]. No sound files needed.
-let ac=null,out=null,quiet=false;
-const VOICE={happy:[[420,640,0,.12],[640,820,.12,.14]],smug:[[330,300,0,.14],[300,390,.15,.22]],caught:[[520,430,0,.1],[430,560,.12,.1],[560,380,.24,.24]],sleepy:[[260,170,0,.6]],
-  eye:[[900,380,0,.2]],belly:[[620,760,0,.07],[680,840,.1,.07],[620,780,.2,.07],[700,900,.3,.1]],head:[[190,70,0,.18],[500,320,.2,.12],[420,260,.34,.16]],cheek:[[560,760,0,.22]],
-  mouth:[[300,520,0,.09],[160,90,.14,.09]],side:[[440,600,0,.1]],tip:[[380,760,0,.28]],snap:[[820,240,0,.1],[240,560,.1,.09],[560,300,.19,.12]],
-  point:[[330,300,0,.14],[300,390,.15,.22]],really:[[520,900,0,.2],[640,980,.24,.18]],cool:[[520,700,0,.09],[660,880,.1,.09],[820,1100,.2,.2]],oh:[[430,300,0,.34],[320,220,.4,.4]],better:[[340,420,0,.16],[420,560,.18,.16],[560,760,.36,.26]],pull:[[240,430,0,.25]],angry:[[210,150,0,.16],[190,110,.18,.32]],cuddle:[[150,165,0,.3],[165,145,.32,.4]],eat:[[320,600,0,.08],[180,100,.12,.08],[200,110,.24,.08]]};
+let ac=null,out=null,noise=null,quiet=false,talkTill=0;
 // Browsers keep audio asleep until a tap or key press, so wake it on each one until it runs.
 function wake(){if(quiet)return;try{
   if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.9;
     const lim=ac.createDynamicsCompressor();out.connect(lim).connect(ac.destination);
+    noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
+    // a short made-up room, so sounds feel like they happen somewhere
+    const len=ac.sampleRate*.35|0,ir=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}
+    const room=ac.createConvolver(),rg=ac.createGain();room.buffer=ir;rg.gain.value=.16;out.connect(room).connect(rg).connect(lim);
     // a far too quiet hum keeps speakers from dozing off and swallowing short sounds
     const hum=ac.createOscillator(),hg=ac.createGain();hum.frequency.value=30;hg.gain.value=.0004;hum.connect(hg).connect(out);hum.start();
     ac.onstatechange=label}
@@ -320,15 +418,48 @@ function wake(){if(quiet)return;try{
 function label(){$('mute').textContent=quiet?'Sound off':ac&&ac.state!=='running'?'Tap for sound':'Sound on';$('mute').setAttribute('aria-pressed',!quiet)}
 for(const t of['pointerdown','pointerup','click','keydown'])document.addEventListener(t,wake,true);
 document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspend():ac.resume()});
-function sound(k){if(quiet||!ac||!VOICE[k])return;const asked=performance.now();
-  if(ac.state==='running')play(k);else ac.resume().then(()=>{if(performance.now()-asked<700)play(k)}).catch(()=>{})}
-function play(k){const P=PERS[pers],j=P.pitch*(.95+Math.random()*.1);
-  for(const[f,t,at,len]of VOICE[k])for(const[type,mul,vol]of[['triangle',1,.55],['sine',2,.22]]){   // the octave above carries on small speakers
-    const o=ac.createOscillator(),v=ac.createGain(),b=ac.currentTime+at*P.pace+.03,L=len*P.pace*1.25;o.type=type;
-    o.frequency.setValueAtTime(f*j*mul,b);o.frequency.exponentialRampToValueAtTime(t*j*mul,b+L);
-    v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(vol,b+.015);v.gain.setValueAtTime(vol,b+L*.45);v.gain.exponentialRampToValueAtTime(.0001,b+L);
-    o.connect(v).connect(out);o.start(b);o.stop(b+L+.02)}}
-const speak=k=>{say(k);sound(k)};
+function sound(k,text=''){if(quiet||!ac)return;const asked=performance.now();
+  if(ac.state==='running')play(k,text);else ac.resume().then(()=>{if(performance.now()-asked<700)play(k,text)}).catch(()=>{})}
+// ---- sound building blocks: b = start time, L = length in seconds ----
+function env(b,L,vol,hold=.3){const v=ac.createGain();v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(vol,b+.012);v.gain.setValueAtTime(vol,b+L*hold);v.gain.exponentialRampToValueAtTime(.0001,b+L);v.connect(out);return v}
+function tone(type,f0,f1,b,L,vol,hold){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,b);o.frequency.exponentialRampToValueAtTime(f1,b+L);o.connect(env(b,L,vol,hold));o.start(b);o.stop(b+L+.02);return o}
+function hiss(type,f0,f1,q,b,L,vol){const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=noise;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,b);f.frequency.exponentialRampToValueAtTime(f1,b+L);n.connect(f).connect(env(b,L,vol,.15));n.start(b,Math.random()*.5);n.stop(b+L+.02)}
+function wobble(o,rate,depth,b,L){const l=ac.createOscillator(),g=ac.createGain();l.frequency.value=rate;g.gain.setValueAtTime(depth,b);g.gain.linearRampToValueAtTime(depth*.05,b+L);l.connect(g).connect(o.frequency);l.start(b);l.stop(b+L)}
+const FX={
+  squish(b){hiss('bandpass',1500,320,2.5,b,.16,.55);tone('sine',300,130,b,.17,.5)},
+  chomp(b){for(const t of[0,.13]){hiss('lowpass',2600,500,1,b+t,.07,.6);tone('sine',260,95,b+t,.09,.6)}},
+  bonk(b){tone('triangle',760,420,b,.07,.5);tone('sine',310,120,b,.24,.7);wobble(tone('sine',620,520,b+.12,.6,.12),9,60,b+.12,.6)},
+  boing(b){wobble(tone('triangle',170,330,b,.62,.5),15,95,b,.62)},
+  stretch(b){tone('triangle',210,520,b,.34,.22,.6);hiss('bandpass',500,1700,6,b,.34,.3)},
+  purr(b){for(let i=0;i<26;i++)tone('triangle',165,120,b+i*.045,.04,.3*Math.sin((i+1)/27*3.14)+.01)},
+  grumble(b){wobble(tone('sawtooth',150,105,b,.5,.2,.6),24,28,b,.5)},
+  good(b){[784,988,1175,1568].forEach((f,i)=>{tone('sine',f,f,b+i*.075,.55,.24,.05);tone('sine',f*2.01,f*2.01,b+i*.075,.3,.07,.05)})},
+  soft(b){tone('sine',523,523,b,.25,.25,.1);tone('sine',659,659,b+.1,.35,.25,.1)},
+  miss(b){tone('triangle',392,370,b,.22,.3,.3);tone('triangle',294,262,b+.2,.4,.3,.3)}
+};
+const FXOF={eye:'squish',belly:'squish',cheek:'squish',side:'squish',head:'bonk',mouth:'chomp',eat:'chomp',tip:'stretch',pull:'stretch',snap:'boing',cuddle:'purr',angry:'grumble',caught:'good',really:'good',oh:'good',told:'soft',gotcha:'miss',hey:'miss'};
+// The voice: a buzzy note shaped by two moving filters, which is how a throat and mouth make vowels.
+// It babbles one vowel for every syllable in the text, so it sounds like it is really saying it.
+const VOWEL={a:[950,1500],e:[620,2300],i:[380,2800],o:[560,1050],u:[420,950],y:[380,2600]};
+function babble(text,b){const P=PERS[pers],words=(text.toLowerCase().match(/[a-z']+/g)||[]),syl=[];
+  for(const w of words){(w.match(/[aeiouy]+/g)||['e']).slice(0,3).forEach((v,i)=>syl.push([v[0],i===0]))}
+  const list=syl.slice(0,18);if(!list.length)return 0;
+  const o=ac.createOscillator(),amp=ac.createGain(),F=[0,1].map(i=>{const f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.Q.value=i?9:6;g.gain.value=i?.8:1.5;o.connect(f).connect(g).connect(amp);return f});
+  const low=ac.createBiquadFilter(),lg=ac.createGain();low.type='lowpass';low.frequency.value=700;lg.gain.value=.3;o.connect(low).connect(lg).connect(amp);
+  o.type='sawtooth';amp.connect(out);amp.gain.setValueAtTime(.0001,b);
+  const up=/\?/.test(text),loud=/!/.test(text),base=265*P.pitch*(loud?1.12:1);let t=b;
+  list.forEach(([v,first],i)=>{const L=(.088+Math.random()*.03)*P.pace*(i===list.length-1?1.7:1),at=i/list.length;
+    if(first&&i)t+=.028*P.pace;
+    const f=base*(1+.1*Math.sin(i*1.9)+(Math.random()-.5)*.14+(up?at*.4:-at*.14));
+    o.frequency.setTargetAtTime(f,t,.018);o.frequency.setTargetAtTime(f*(up&&i===list.length-1?1.25:.93),t+L*.5,.04);
+    F.forEach((x,j)=>x.frequency.setTargetAtTime(VOWEL[v][j]*(.9+P.pitch*.12),t,.016));
+    amp.gain.setTargetAtTime(.5,t,.01);amp.gain.setTargetAtTime(.03,t+L*.72,.014);t+=L});
+  amp.gain.setTargetAtTime(.0001,t,.03);
+  const vib=ac.createOscillator(),vg=ac.createGain();vib.frequency.value=6.2;vg.gain.value=5;vib.connect(vg).connect(o.frequency);vib.start(b);vib.stop(t+.2);
+  o.start(b);o.stop(t+.2);return t-b}
+function play(k,text){const b=ac.currentTime+.03,fx=FXOF[k];if(fx)FX[fx](b);
+  if(text){const wait=fx?(['good','miss','bonk'].includes(fx)?.28:.15):0,L=babble(text,b+wait);talkTill=now+wait+L}}
+const speak=k=>sound(k,say(k));
 
 // Same camera as the shader: turns a screen point into a point on the blob's front.
 function world(e){const r=cv.getBoundingClientRect(),m=Math.min(r.width,r.height*.8)/2;
@@ -395,7 +526,7 @@ function update(dt){
   if(holdTip||(down&&moved))react('strain',.15);
   if(down&&!moved&&now-downAt>.75){S.dent.to=.3;react('cuddle',.5);if(!cuddled){cuddled=true;pokes=[];speak('cuddle');if(pers==='gloomy')cheerTill=now+20}}
   while(queue.length&&now>=queue[0].at){const q=queue.shift();react(q.f,q.s);speak(q.k);S.sq.v+=q.f==='sad'?-1.5:2.5;S.tx.v+=3}
-  if(now>chatAt){chatAt=now+10+Math.random()*7;if(!flash&&!down&&!holdTip&&mood!=='sleepy'){say(pers==='gloomy'&&now<cheerTill?'cheer':'idle');idle<25&&(S.sq.v+=pers==='gloomy'?-.8:.8)}}
+  if(now>chatAt){chatAt=now+10+Math.random()*7;if(!R&&!flash&&!down&&!holdTip&&mood!=='sleepy'){say(pers==='gloomy'&&now<cheerTill?'cheer':'idle');idle<25&&(S.sq.v+=pers==='gloomy'?-.8:.8)}}
   // eager ones cannot sit still
   if(PERS[pers].hop&&mood!=='sleepy'&&!down&&!holdTip&&!still.matches&&now>hopAt){hopAt=now+1.1+Math.random()*2.2;S.sq.v+=1.9;S.tx.v+=Math.random()<.5?4:-4}
   const m=faceOf(flash||mood),e=1-Math.exp(-dt*(flash?20:8));
@@ -429,7 +560,9 @@ function draw(){
   gl.uniform4f(U.bio,...now4.bio);gl.uniform4f(U.ast,...now4.ast);gl.uniform3f(U.tint,...tint);gl.uniform1f(U.lift,lift);
   gl.uniform1f(U.time,now%600);gl.uniform1f(U.breath,breath);
   gl.uniform1f(U.tall,Math.max(-.5,Math.min(.45,cur.tall+S.sq.x+(calm?0:cur.shake*Math.sin(now*30)*.035))));gl.uniform1f(U.wob,calm?0:wob);
-  for(const k of['curve','openM','slant','smirk','blush','joy','pup'])gl.uniform1f(U[k],cur[k]);
+  const talk=now<talkTill?.12+.5*Math.abs(Math.sin(now*17)*Math.sin(now*7.3+1)):0;
+  gl.uniform1f(U.openM,Math.max(cur.openM,talk));
+  for(const k of['curve','slant','smirk','blush','joy','pup'])gl.uniform1f(U[k],cur[k]);
   const bl=Math.sin(blink*Math.PI);gl.uniform2f(U.lids,Math.max(cur.lidL,bl),Math.max(cur.lidR,bl));
   gl.drawArrays(gl.TRIANGLES,0,3);
 }
@@ -450,8 +583,10 @@ const fail=m=>{$('tip').textContent='The blob needs 3D graphics (WebGL), and thi
 cv.addEventListener('webglcontextlost',e=>{e.preventDefault();U=null});
 cv.addEventListener('webglcontextrestored',()=>location.reload());
 setGrow(0);setPers(pers);
-const h=window.claude?.hot;h?.snapshot?.(()=>({g,subj,mood,mixCard,pers}));
-const boot=d=>{if(d&&/^(bio|ast|mix)$/.test(d.subj)){if(d.mixCard)mixCard=d.mixCard;if(d.pers in PERS)setPers(d.pers);setSubj(d.subj);setGrow(+d.g||0);if(d.mood in MOODS)setMood(d.mood)}};
+const h=window.claude?.hot;h?.snapshot?.(state);
+const boot=d=>{if(!d)try{d=JSON.parse(localStorage.getItem('note-eater'))}catch{}
+  if(d&&/^(bio|ast|mix)$/.test(d.subj)){if(d.mixCard)mixCard=d.mixCard;if(d.pers in PERS)setPers(d.pers);if(d.pts)pts={...pts,...d.pts};setSubj(d.subj);setGrow(+d.g||0);if(d.R){R=d.R;draw2()}}
+  else save()};
 if(h?.ready)h.ready(boot);else boot(h?.data);
 if(!gl)fail('no webgl');else try{init();requestAnimationFrame(frame)}catch(e){fail(e)}
 }
