@@ -29,7 +29,11 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 #bubble{position:absolute;left:calc(50% + 56px);max-width:136px;background:light-dark(#fff,#ffe9ed);color:#3b0f22;border-radius:18px 18px 18px 4px;padding:9px 14px;line-height:1.25;opacity:0;transform:scale(.6);transform-origin:0 100%;transition:opacity .12s,transform .16s;pointer-events:none}
 #bubble.on{opacity:1;transform:none}
 #mute{position:absolute;top:14px;right:14px}
-@media(prefers-reduced-motion:reduce){#bubble{transition:none}}
+#zz{position:absolute;left:calc(50% + 62px);pointer-events:none;font-weight:600}
+#zz span{display:inline-block;opacity:0;animation:z 3s ease-in-out infinite}
+#zz span:nth-child(1){font-size:16px}#zz span:nth-child(2){font-size:22px;animation-delay:.6s}#zz span:nth-child(3){font-size:30px;animation-delay:1.2s}
+@keyframes z{30%,60%{opacity:.8}100%{opacity:0;transform:translate(8px,-18px)}}
+@media(prefers-reduced-motion:reduce){#bubble{transition:none}#zz span{animation:none;opacity:.8}}
 #meter{flex:1;text-align:left;font-size:14px}
 #bar{height:10px;border-radius:5px;background:var(--btn);margin-top:4px;overflow:hidden}
 #bar i{display:block;height:100%;width:0;background:var(--ink);border-radius:5px;transition:width .5s}
@@ -59,6 +63,7 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 <canvas id="c" tabindex="0" role="img" aria-label="A teal jelly blob with big eyes. Press space to poke it."></canvas>
 <header><h1>Note eater</h1><p id="tip">It mixes up your notes. Catch it.</p></header>
 <div id="bubble" aria-live="polite"></div>
+<div id="zz" aria-hidden="true" hidden><span>z</span><span>z</span><span>z</span></div>
 <button id="mute" aria-pressed="true">Sound on</button>
 <footer>
 <div id="game"></div>
@@ -169,7 +174,7 @@ vec3 face(vec3 col,vec2 p){
     vec2 pu=e-look*vec2(.075,.08);
     vec3 eye=mix(vec3(1.),dark,fill(ell(pu,vec2(.115,.135)*pup)));
     eye=mix(eye,vec3(1.),fill(length(pu-vec2(-.035,.05))-.034));
-    vec3 lidc=col*.86;
+    vec3 lidc=col*mix(.86,.99,smoothstep(.85,1.,lid));   // shut eyes melt into the skin, no dark sockets
     eye=mix(eye,lidc,max(smoothstep(-.008,.008,e.y-edge),smoothstep(.8,.95,lid)));
     float line=abs(e.y-edge)-.014;
     eye=mix(eye,ink,fill(line)*smoothstep(.05,.25,lid));
@@ -245,7 +250,7 @@ const MOODS={
   happy:F({}),
   smug:F({tall:.13,curve:.5,lidL:.42,lidR:.42,slant:-.1,smirk:.75,blush:.1}),
   caught:F({tall:.07,curve:.45,lidL:.55,lidR:.12,slant:-.08,smirk:1,blush:.9,gx:.95,gy:.35,gw:1}),
-  sleepy:F({tall:-.33,curve:.3,lidL:1,lidR:1,blush:.5,gy:-.3,gw:1}),
+  sleepy:F({tall:-.09,curve:.45,lidL:1,lidR:1,blush:.5,gy:-.3,gw:1}),
   // short reactions
   surprised:F({tall:.06,curve:0,openM:.9,lidL:0,lidR:0,pup:.75}),
   ouchL:F({tall:-.08,curve:-.9,lidL:1,lidR:.3,slant:-.35,blush:.6}),
@@ -318,7 +323,7 @@ function setGrow(v){g=Math.max(0,Math.min(1,v));$('grow').value=Math.round(g*100
 function setSubj(k){subj=k;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));setGrow(g)}
 document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{setSubj(b.dataset.s);setGrow(known());save();S.sq.v+=1.5}));
 $('again').addEventListener('click',()=>{idle=0;mixCard=roll();setPers(pick(['cheeky','eager','gloomy']));setMood('happy');pts[subj]={};setGrow(0);save();speak('happy')});
-$('mute').addEventListener('click',()=>{quiet=!quiet;label();if(!quiet){wake();sound('happy')}});
+$('mute').addEventListener('click',()=>{quiet=!quiet;try{localStorage.setItem('note-eater-quiet',quiet?'1':'0')}catch{}label();if(!quiet){wake();sound('happy')}});
 $('grow').addEventListener('input',e=>{idle=0;setGrow(e.target.value/100)});
 $('teach').addEventListener('click',()=>{idle=0;queue=[];if(mood!=='happy')setMood('happy');setGrow(g>=1?0:g+.1);react('chomp',.4);speak('eat');S.sq.v+=2.4;S.tx.v+=4;wob=.35});
 
@@ -348,7 +353,8 @@ ast:{title:'Stars and sky',items:[
  ['Fusion\'s limit','Fusion in stars stops giving out energy at around iron.','Fusion in stars stops giving out energy at around helium.','Where does fusion stop paying off?','Around iron','Around helium','Around gold'],
  ['Transits','A planet crossing its star makes the star look slightly dimmer.','A planet crossing its star makes the star look slightly brighter.','What does the star do during a transit?','Dims slightly','Brightens slightly','Turns blue'],
  ['Redshift','Light from a galaxy moving away from us shifts towards red.','Light from a galaxy moving away from us shifts towards blue.','Which way does its light shift?','Towards red','Towards blue','It does not shift']]}};
-// Points per topic: agreeing with a true line gives 1, catching and fixing a wrong one gives 2. Two points = solid.
+// Points per topic: each right answer gives 1 (catching a mistake only counts if you also fix it). Two points = solid.
+// Points are added when the round ends, and only if no more than 3 of the 5 were wrong.
 let pts={bio:{},ast:{},mix:{}},R=null;
 const deck=()=>subj==='mix'?[0,1,2,3,4].flatMap(i=>[['bio',i],['ast',i+4]]):NOTES[subj].items.map((_,i)=>[subj,i]);
 const item=([k,i])=>NOTES[k].items[i],pid=([k,i])=>k+i,got=d=>pts[subj][pid(d)]||0;
@@ -360,30 +366,36 @@ function begin(){idle=0;const open=shuffle(deck()).sort((a,b)=>Math.min(got(a),2
   // something half known always comes back wrong, so you cannot finish by just agreeing
   const lie=open.map(d=>got(d)===1||Math.random()<.55);if(!lie.includes(true))lie[Math.floor(Math.random()*5)]=true;
   if(!lie.includes(false)){const j=open.findIndex(d=>got(d)!==1);if(j>=0)lie[j]=false}
-  R={open,lie,n:0,step:'claim',caught:0,agreed:0,missed:[],msg:'',opts:[]};draw2(true)}
+  R={open,lie,n:0,step:'claim',caught:0,right:[],grew:0,missed:[],msg:'',opts:[]};draw2(true)}
 function el(t,txt,o={}){const e=document.createElement(t);e.textContent=txt;Object.assign(e,o);return e}
 function draw2(voice){const G=$('game');G.textContent='';$('home').hidden=!!R;if(!R)return;
   const card=el('div','',{id:'card',tabIndex:-1}),row=el('div','',{className:'row'});card.setAttribute('aria-live','polite');
   const B=(t,f,go)=>{const b=el('button',t,{onclick:()=>{idle=0;f()}});if(go)b.className='go';return b};
   if(R.step==='end'){const lies=R.lie.filter(Boolean).length;
-    card.append(el('small','Round over'),`You caught ${R.caught} of its ${lies} mistake${lies===1?'':'s'}. `+(R.missed.length?'Look again at: '+R.missed.join(', ')+'.':'Nothing got past you.'));
+    const n=R.right.length,result=5-n>MAXWRONG?'It did not grow. It needs at least 2 right.':R.grew>0?`It grew ${R.grew}%.`:'It knew those already, so no new growth.';
+    card.append(el('small','Round over'),`${n} of 5 right. ${result} You caught ${R.caught} of its ${lies} mistake${lies===1?'':'s'}.`+(R.missed.length?' Look again at: '+R.missed.join(', ')+'.':''));
     row.append(B('Done',()=>{R=null;draw2()}),B(known()>=1?'Play again':'Next round',begin,1));G.append(card,row)}
   else{const it=item(R.open[R.n]),lie=R.lie[R.n];
     if(R.step==='claim'){const line=it[lie?2:1];card.append(el('small',`It says (${R.n+1} of 5)`),line);
       row.append(B('That is right',()=>answer(true)),B('That is wrong',()=>answer(false)));G.append(card,row);
       if(voice){sound('claim',line);S.sq.v+=1.2}}
     else if(R.step==='fix'){card.append(el('small','Caught it! Now fix it'),it[3]);const o=el('div','',{className:'opts'});R.opts.forEach(x=>o.append(B(x,()=>fix(x))));G.append(card,o)}
-    else{card.append(el('small',R.msg),it[1]);row.append(B(R.n===4?'See how you did':'Next',()=>{R.n++;R.step=R.n>4?'end':'claim';if(R.step==='end')speak('happy');draw2(R.step==='claim')},1));G.append(card,row)}}
+    else{card.append(el('small',R.msg),it[1]);row.append(B(R.n===4?'See how you did':'Next',()=>{R.n++;if(R.n>4)finish();else R.step='claim';draw2(R.step==='claim')},1));G.append(card,row)}}
   card.focus({preventScroll:true})}
-function gain(n){const k=pid(R.open[R.n]);pts[subj][k]=Math.min(2,(pts[subj][k]||0)+n);setGrow(known());save()}
+const MAXWRONG=3;
+const gain=()=>R.right.push(pid(R.open[R.n]));
+function finish(){R.step='end';const before=known();
+  if(5-R.right.length<=MAXWRONG){for(const k of R.right)pts[subj][k]=Math.min(2,(pts[subj][k]||0)+1);R.grew=Math.round(known()*100)-Math.round(before*100);setGrow(known());save()}
+  if(R.grew>0){react('wow',2.4);S.sq.v+=3;S.tx.v+=4;sound('caught')}
+  say(R.grew>0?'happy':'caught')}
 function reply(msg,k,face){R.msg=msg;R.step='told';if(k){react(face,2);speak(k);S.sq.v+=2}draw2()}
 function answer(yes){const it=item(R.open[R.n]),lie=R.lie[R.n];queue=[];if(mood==='sleepy')setMood('happy');
-  if(yes&&!lie){R.agreed++;gain(1);reply('Yes, that is true','told','bright')}
+  if(yes&&!lie){gain();reply('Yes, that is true','told','bright')}
   else if(!yes&&lie){R.step='fix';R.opts=shuffle(it.slice(4));react('surprised',.9);sound('soft');S.sq.v+=2;draw2()}
   else{R.missed.push(it[0]);yes?reply('It fooled you. Really:','gotcha',pers==='gloomy'?'sad':pers==='eager'?'surprised':'smug'):reply('That one was true','hey',pers==='gloomy'?'sad':'surprised')}}
 function fix(x){const it=item(R.open[R.n]);R.caught++;
-  if(x===it[4]){gain(2);corrected();reply('Exactly')}
-  else{gain(1);R.missed.push(it[0]);reply('Good catch, but it should be:','gotcha','surprised')}}
+  if(x===it[4]){gain();corrected();reply('Exactly')}
+  else{R.missed.push(it[0]);reply('Good catch, but it should be:','gotcha','surprised')}}
 $('start').addEventListener('click',begin);
 $('tools').addEventListener('click',()=>{const o=$('lab').hidden;$('lab').hidden=!o;$('tools').setAttribute('aria-expanded',o)});
 $('brain').addEventListener('click',()=>{const L=['Shaky','Getting there','Solid'];$('nt').textContent=subj==='mix'?'Cell and sky':NOTES[subj].title;
@@ -401,18 +413,12 @@ let bubbleEnd=0;
 function say(k){const a=PERS[pers].say[k]||SAY[k];let i;do i=Math.floor(Math.random()*a.length);while(a.length>1&&i===lastSaid[k]);lastSaid[k]=i;
   const m=Math.min(cv.clientWidth,cv.clientHeight*.8)/2;
   $('bubble').style.top=Math.max(76,cv.clientHeight/2-m*.62-62)+'px';$('bubble').textContent=a[i];$('bubble').classList.add('on');bubbleEnd=now+1.4+a[i].length*.045;return a[i]}
-// Voice: tiny synth notes [from Hz, to Hz, start, length]. No sound files needed.
-let ac=null,out=null,noise=null,quiet=false,talkTill=0;
+// Sounds are made by the page. No sound files needed.
+let ac=null,out=null,quiet=false,talkTill=0;
+try{quiet=localStorage.getItem('note-eater-quiet')==='1'}catch{}
 // Browsers keep audio asleep until a tap or key press, so wake it on each one until it runs.
 function wake(){if(quiet)return;try{
-  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.9;
-    const lim=ac.createDynamicsCompressor();out.connect(lim).connect(ac.destination);
-    noise=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const nd=noise.getChannelData(0);for(let i=0;i<nd.length;i++)nd[i]=Math.random()*2-1;
-    // a short made-up room, so sounds feel like they happen somewhere
-    const len=ac.sampleRate*.35|0,ir=ac.createBuffer(2,len,ac.sampleRate);for(let c=0;c<2;c++){const d=ir.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len)**3}
-    const room=ac.createConvolver(),rg=ac.createGain();room.buffer=ir;rg.gain.value=.16;out.connect(room).connect(rg).connect(lim);
-    // a far too quiet hum keeps speakers from dozing off and swallowing short sounds
-    const hum=ac.createOscillator(),hg=ac.createGain();hum.frequency.value=30;hg.gain.value=.0004;hum.connect(hg).connect(out);hum.start();
+  if(!ac){ac=new(window.AudioContext||window.webkitAudioContext)();out=ac.createGain();out.gain.value=.8;out.connect(ac.destination);
     ac.onstatechange=label}
   if(ac.state!=='running')ac.resume().catch(()=>{})}catch(e){console.warn('sound',e)}}
 function label(){$('mute').textContent=quiet?'Sound off':ac&&ac.state!=='running'?'Tap for sound':'Sound on';$('mute').setAttribute('aria-pressed',!quiet)}
@@ -421,44 +427,24 @@ document.addEventListener('visibilitychange',()=>{if(ac)document.hidden?ac.suspe
 function sound(k,text=''){if(quiet||!ac)return;const asked=performance.now();
   if(ac.state==='running')play(k,text);else ac.resume().then(()=>{if(performance.now()-asked<700)play(k,text)}).catch(()=>{})}
 // ---- sound building blocks: b = start time, L = length in seconds ----
-function env(b,L,vol,hold=.3){const v=ac.createGain();v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(vol,b+.012);v.gain.setValueAtTime(vol,b+L*hold);v.gain.exponentialRampToValueAtTime(.0001,b+L);v.connect(out);return v}
-function tone(type,f0,f1,b,L,vol,hold){const o=ac.createOscillator();o.type=type;o.frequency.setValueAtTime(f0,b);o.frequency.exponentialRampToValueAtTime(f1,b+L);o.connect(env(b,L,vol,hold));o.start(b);o.stop(b+L+.02);return o}
-function hiss(type,f0,f1,q,b,L,vol){const n=ac.createBufferSource(),f=ac.createBiquadFilter();n.buffer=noise;f.type=type;f.Q.value=q;f.frequency.setValueAtTime(f0,b);f.frequency.exponentialRampToValueAtTime(f1,b+L);n.connect(f).connect(env(b,L,vol,.15));n.start(b,Math.random()*.5);n.stop(b+L+.02)}
-function wobble(o,rate,depth,b,L){const l=ac.createOscillator(),g=ac.createGain();l.frequency.value=rate;g.gain.setValueAtTime(depth,b);g.gain.linearRampToValueAtTime(depth*.05,b+L);l.connect(g).connect(o.frequency);l.start(b);l.stop(b+L)}
+function tone(type,f0,f1,b,L,vol){const o=ac.createOscillator(),v=ac.createGain();o.type=type;o.frequency.setValueAtTime(f0,b);o.frequency.exponentialRampToValueAtTime(f1,b+L);
+  v.gain.setValueAtTime(.0001,b);v.gain.exponentialRampToValueAtTime(vol,b+.025);v.gain.exponentialRampToValueAtTime(.0001,b+L);o.connect(v).connect(out);o.start(b);o.stop(b+L+.02)}
+// Only short, soft, round notes. No talking voice and no buzzing: it says things in the speech bubble.
 const FX={
-  squish(b){hiss('bandpass',1500,320,2.5,b,.16,.55);tone('sine',300,130,b,.17,.5)},
-  chomp(b){for(const t of[0,.13]){hiss('lowpass',2600,500,1,b+t,.07,.6);tone('sine',260,95,b+t,.09,.6)}},
-  bonk(b){tone('triangle',760,420,b,.07,.5);tone('sine',310,120,b,.24,.7);wobble(tone('sine',620,520,b+.12,.6,.12),9,60,b+.12,.6)},
-  boing(b){wobble(tone('triangle',170,330,b,.62,.5),15,95,b,.62)},
-  stretch(b){tone('triangle',210,520,b,.34,.22,.6);hiss('bandpass',500,1700,6,b,.34,.3)},
-  purr(b){for(let i=0;i<26;i++)tone('triangle',165,120,b+i*.045,.04,.3*Math.sin((i+1)/27*3.14)+.01)},
-  grumble(b){wobble(tone('sawtooth',150,105,b,.5,.2,.6),24,28,b,.5)},
-  good(b){[784,988,1175,1568].forEach((f,i)=>{tone('sine',f,f,b+i*.075,.55,.24,.05);tone('sine',f*2.01,f*2.01,b+i*.075,.3,.07,.05)})},
-  soft(b){tone('sine',523,523,b,.25,.25,.1);tone('sine',659,659,b+.1,.35,.25,.1)},
-  miss(b){tone('triangle',392,370,b,.22,.3,.3);tone('triangle',294,262,b+.2,.4,.3,.3)}
+  squish(b){tone('sine',330,220,b,.09,.16)},
+  chomp(b){tone('sine',250,170,b,.08,.16);tone('sine',270,180,b+.11,.08,.14)},
+  bonk(b){tone('sine',260,150,b,.14,.18)},
+  boing(b){tone('sine',200,340,b,.2,.14)},
+  stretch(b){tone('sine',240,420,b,.22,.09)},
+  purr(b){tone('sine',180,170,b,.45,.09)},
+  grumble(b){tone('sine',170,120,b,.3,.14)},
+  good(b){tone('sine',660,660,b,.18,.11);tone('sine',880,880,b+.11,.3,.11)},
+  soft(b){tone('sine',560,560,b,.2,.09)},
+  miss(b){tone('sine',330,280,b,.25,.1)}
 };
 const FXOF={eye:'squish',belly:'squish',cheek:'squish',side:'squish',head:'bonk',mouth:'chomp',eat:'chomp',tip:'stretch',pull:'stretch',snap:'boing',cuddle:'purr',angry:'grumble',caught:'good',really:'good',oh:'good',told:'soft',gotcha:'miss',hey:'miss'};
-// The voice: a buzzy note shaped by two moving filters, which is how a throat and mouth make vowels.
-// It babbles one vowel for every syllable in the text, so it sounds like it is really saying it.
-const VOWEL={a:[950,1500],e:[620,2300],i:[380,2800],o:[560,1050],u:[420,950],y:[380,2600]};
-function babble(text,b){const P=PERS[pers],words=(text.toLowerCase().match(/[a-z']+/g)||[]),syl=[];
-  for(const w of words){(w.match(/[aeiouy]+/g)||['e']).slice(0,3).forEach((v,i)=>syl.push([v[0],i===0]))}
-  const list=syl.slice(0,18);if(!list.length)return 0;
-  const o=ac.createOscillator(),amp=ac.createGain(),F=[0,1].map(i=>{const f=ac.createBiquadFilter(),g=ac.createGain();f.type='bandpass';f.Q.value=i?9:6;g.gain.value=i?.8:1.5;o.connect(f).connect(g).connect(amp);return f});
-  const low=ac.createBiquadFilter(),lg=ac.createGain();low.type='lowpass';low.frequency.value=700;lg.gain.value=.3;o.connect(low).connect(lg).connect(amp);
-  o.type='sawtooth';amp.connect(out);amp.gain.setValueAtTime(.0001,b);
-  const up=/\?/.test(text),loud=/!/.test(text),base=265*P.pitch*(loud?1.12:1);let t=b;
-  list.forEach(([v,first],i)=>{const L=(.088+Math.random()*.03)*P.pace*(i===list.length-1?1.7:1),at=i/list.length;
-    if(first&&i)t+=.028*P.pace;
-    const f=base*(1+.1*Math.sin(i*1.9)+(Math.random()-.5)*.14+(up?at*.4:-at*.14));
-    o.frequency.setTargetAtTime(f,t,.018);o.frequency.setTargetAtTime(f*(up&&i===list.length-1?1.25:.93),t+L*.5,.04);
-    F.forEach((x,j)=>x.frequency.setTargetAtTime(VOWEL[v][j]*(.9+P.pitch*.12),t,.016));
-    amp.gain.setTargetAtTime(.5,t,.01);amp.gain.setTargetAtTime(.03,t+L*.72,.014);t+=L});
-  amp.gain.setTargetAtTime(.0001,t,.03);
-  const vib=ac.createOscillator(),vg=ac.createGain();vib.frequency.value=6.2;vg.gain.value=5;vib.connect(vg).connect(o.frequency);vib.start(b);vib.stop(t+.2);
-  o.start(b);o.stop(t+.2);return t-b}
 function play(k,text){const b=ac.currentTime+.03,fx=FXOF[k];if(fx)FX[fx](b);
-  if(text){const wait=fx?(['good','miss','bonk'].includes(fx)?.28:.15):0,L=babble(text,b+wait);talkTill=now+wait+L}}
+  if(text)talkTill=now+Math.min(2,.3+text.length*.045)}   // the mouth still moves
 const speak=k=>sound(k,say(k));
 
 // Same camera as the shader: turns a screen point into a point on the blob's front.
@@ -530,7 +516,7 @@ function update(dt){
   // eager ones cannot sit still
   if(PERS[pers].hop&&mood!=='sleepy'&&!down&&!holdTip&&!still.matches&&now>hopAt){hopAt=now+1.1+Math.random()*2.2;S.sq.v+=1.9;S.tx.v+=Math.random()<.5?4:-4}
   const m=faceOf(flash||mood),e=1-Math.exp(-dt*(flash?20:8));
-  for(const k in cur)cur[k]+=(m[k]-cur[k])*e;
+  for(const k in cur)cur[k]+=(m[k]+(k==='tall'?.08:0)-cur[k])*e;   // .08: stands a little taller than wide-and-squat
   if(now>blinkAt){blink=1;blinkAt=now+(Math.random()<.2?.28:2+Math.random()*3.5)}
   blink=Math.max(0,blink-dt*6);
   let lx=0,ly=0;
@@ -538,6 +524,7 @@ function update(dt){
   else if(!still.matches){lx=Math.sin(now*.6)*Math.sin(now*.23)*.9;ly=Math.sin(now*.41)*.35}
   lx+=(m.gx-lx)*m.gw;ly+=(m.gy-ly)*m.gw;
   if(flash==='dizzy'&&!still.matches){lx=Math.cos(now*13);ly=Math.sin(now*13)}
+  const zz=$('zz'),asleep=mood==='sleepy'&&!R;if(zz.hidden===asleep){zz.hidden=!asleep;zz.style.top=Math.max(80,cv.clientHeight/2-Math.min(cv.clientWidth,cv.clientHeight*.8)/2*.75)+'px'}
   const l=1-Math.exp(-dt*(flash==='dizzy'?30:10));look[0]+=(lx-look[0])*l;look[1]+=(ly-look[1])*l;
   S.lx.to=look[0]*.07+S.px.x*.2;S.ly.to=S.py.x*.16;const pt=parts(g),cd=card(),ez=1-Math.exp(-dt*3.5);
   for(let i=0;i<4;i++)for(const k in now4)now4[k][i]+=((cd.from[i]===k?pt[i]:0)-now4[k][i])*ez;
@@ -551,7 +538,7 @@ function update(dt){
 }
 function draw(){
   const calm=still.matches,sleep=mood==='sleepy';
-  const breath=calm?0:Math.sin(now*(sleep?1.3:PERS[pers].breath))*(sleep?.045:.022);
+  const breath=calm?0:Math.sin(now*(sleep?1.3:PERS[pers].breath))*(sleep?.032:.022);
   size();
   gl.uniform2f(U.res,cv.width,cv.height);gl.uniform2f(U.look,...look);
   gl.uniform2f(U.pull,S.px.x,S.py.x);gl.uniform2f(U.anchor,...anchor);

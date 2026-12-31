@@ -10,7 +10,7 @@ A 3D jelly blob you can poke, pull and teach. It is one web page (`index.html`) 
 - Pull its body or its antenna.
 - Hold a finger still on it.
 - Tap **Start a round**. It makes five claims, some wrong. Catch each mistake, then fix it.
-- Every topic you get right makes it grow. **See its brain** shows how well it knows each one.
+- It grows at the end of a round, more for more right answers. With 4 or more wrong it does not grow. **See its brain** shows how well it knows each one.
 - Pick Biology, Astronomy or Both. Both grows into a random mix.
 - It is born cheeky, eager or gloomy, and each takes being corrected differently.
 
@@ -20,6 +20,6 @@ A 3D jelly blob you can poke, pull and teach. It is one web page (`index.html`) 
 - **The recipe card** (`PURE` and `roll()`) says which subject the colour, skin, limbs and top come from.
 - **Personalities** (`PERS`) set the resting face, voice, fidgets and reaction to being corrected.
 - **The facts** (`NOTES`) hold each true line, its wrong version, and the question that fixes it. They are written by hand for now.
-- **Faces** (`MOODS`), **lines** (`SAY`) and **sounds** (`FX`, `babble`) can all be edited. Every sound is made by the page, with no audio files.
+- **Faces** (`MOODS`), **lines** (`SAY`) and **sounds** (`FX`) can all be edited. Every sound is made by the page, with no audio files.
 
 It cannot read your own notes yet. Progress is saved only in your browser, and nothing you do is sent anywhere. The page only loads its font from Google Fonts.
