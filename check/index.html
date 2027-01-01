@@ -35,7 +35,7 @@ header p{max-width:60ch}header label{font-weight:600}
 #jump{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;flex:1 1 100%}
 #jump a{flex:none;color:inherit;text-decoration:none;background:var(--btn);border-radius:14px;padding:9px 13px;min-height:44px;display:grid;place-items:center}
 </style>
-<header class="in"><div><h1>Note Eater Blob Catalog</h1><p>Every subject turns the same little blob into a different pet. Each one is a formula drawn live by code, and the small pictures are snapshots of it. The one in front of you is live: drag it sideways to turn it, or tap any pet to grow it, mix it or read its code. Mark good, okay or bad, and skip anything you like. Comments are optional: type, or drop text on a card.<span id="micnote" hidden> You can also tap the mic and talk.</span></p></div>
+<header class="in"><div><h1>Note Eater Blob Catalog</h1><p>Every subject turns the same little blob into a different pet. Each one is a formula drawn live by code, and the small pictures are snapshots of it. The one in front of you is live: drag it sideways to turn it. Tap any pet to poke it, pull it, grow it, mix it or read its code. Mark good, okay or bad, and skip anything you like. Comments are optional: type, or drop text on a card.<span id="micnote" hidden> You can also tap the mic and talk.</span></p></div>
 <label for="who">Your name<input id="who" maxlength="60" autocomplete="name" placeholder="So we know whose opinion it is"></label></header>
 <div id="bar"><div class="in"><p id="count" aria-live="polite">&nbsp;</p><button class="go" id="play">Mix in 3D</button><button class="go" id="send" hidden>Send</button><nav id="jump" aria-label="Subjects"></nav></div></div>
 <style>
@@ -77,6 +77,10 @@ dialog::backdrop{background:#3b0f22cc}
 canvas{display:block;width:100%;height:min(50vh,430px);touch-action:pan-y;cursor:grab}canvas:active{cursor:grabbing}
 @media(min-width:760px){canvas{height:min(74vh,600px)}}
 pre{margin:0 0 12px;padding:12px;background:#22101a;color:#ffe3ea;border-radius:14px;overflow:auto;max-height:46vh;font:13px/1.45 ui-monospace,Consolas,monospace;white-space:pre;tab-size:2}
+#spot{position:relative}#spot canvas{touch-action:none}
+#bubble{position:absolute;left:50%;top:6px;max-width:min(86%,300px);width:max-content;translate:-50% 0;background:#fff;color:#3b0f22;border-radius:18px;padding:9px 15px;line-height:1.25;font-weight:600;text-align:center;opacity:0;scale:.7;transition:opacity .14s,scale .18s;pointer-events:none}
+#bubble::after{content:'';position:absolute;left:50%;bottom:-8px;margin-left:-9px;border:9px solid transparent;border-bottom:0;border-top-color:#fff}
+#bubble.on{opacity:1;scale:1}
 #codes h3{margin:10px 0 6px}#codes{grid-column:1/-1}
 #now{font-weight:600;font-size:22px;line-height:1.1}#fps{font-size:14px}
 #tools{display:grid;gap:10px}#tools label{display:block;font-weight:600}
@@ -86,16 +90,17 @@ input[type=range]{display:block;width:100%;height:40px;margin:0;accent-color:var
 summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
 </style>
 <dialog id="box" aria-labelledby="now"><div id="stage">
-<div id="spot"><canvas id="c" tabindex="0" role="img" aria-label="The blob in 3D. Left and right arrow keys turn it."></canvas></div>
+<div id="spot"><canvas id="c" tabindex="0" role="img" aria-label="The blob in 3D. Left and right arrow keys turn it, space pokes it."></canvas><div id="bubble" aria-live="polite"></div></div>
 <div id="tools"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p id="now" aria-live="polite"></p><button id="close">Close</button></div>
 <label for="grow">Growth <span id="gv">100%</span><input id="grow" type="range" min="0" max="100" value="100"></label>
-<div class="row"><button class="go" data-n="2">Mix 2 subjects</button><button class="go" data-n="3">Mix 3</button><button id="watch">Watch it grow</button><button id="motion" hidden>Let it move</button></div>
+<div class="row"><button class="go" data-n="2">Mix 2 subjects</button><button class="go" data-n="3">Mix 3</button><button id="watch">Watch it grow</button><button id="wrong">Catch it being wrong</button><button id="motion" hidden>Let it move</button></div>
 <details><summary>Change parts yourself</summary><div id="parts"></div></details>
-<p id="fps">Drag to turn it. Poke it too.</p></div>
+<p>Poke it, pull it, or drag beside it to turn it.</p><p id="fps"></p></div>
 <details id="codes"><summary>See the code</summary><p>This is the real formula for each part. It runs on your graphics chip, many times a second.</p><div id="code"></div></details></div></dialog>
-<script src="parts.js?v=5"></script>
-<script src="blob.js?v=5"></script>
-<script src="photos.js?v=5"></script>
+<script src="parts.js?v=6"></script>
+<script src="lines.js?v=6"></script>
+<script src="blob.js?v=6"></script>
+<script src="photos.js?v=6"></script>
 <script>
 {
 // ---- change the round name when a new review starts ----
@@ -137,19 +142,25 @@ for(const k of SUBS){const N=SUBJECTS[k],strip=el('div',{className:'three'},...[
 $('gbox').append(field('general','general','Optional','Anything else')[0]);droppable($('all'),'general');
 // ---- 3D view ----
 let timer3=0,S=null;const box=$('box'),cv=$('c'),sel=SLOTS.map((s,i)=>{const e=el('select',{id:'p-'+s,onchange:()=>show(sel.map(e=>e.value))});for(const[k,v]of Object.entries(PARTS[s]))e.add(new Option(v.name?SUBJECTS[k]+': '+v.name:'Nothing',k));$('parts').append(el('label',{htmlFor:e.id},LABEL[i],e));return e});
-function stage(){if(!S){S=blobStage(cv);S.onspeed=t=>{$('fps').textContent=t;if(alive&&S.slow()){const b=alive;rest();note(b,'Tap for 3D')}};window.blob=S}return S.ok}
+function stage(){if(!S){S=blobStage(cv);S.onspeed=t=>{$('fps').textContent=t;if(alive&&S.slow()){const b=alive;rest();note(b,'Tap for 3D')}};window.blob=S;S.onpoke=say;S.onpull=()=>say('pull');S.onsnap=()=>say('snap')}return S.ok}
+// ---- talking ----
+let hush=0,chat=0;
+function say(key){if(!box.open)return;const t=lineFor(S.x,key),b=$('bubble');b.textContent=t;b.classList.add('on');clearTimeout(hush);hush=setTimeout(()=>b.classList.remove('on'),1500+t.length*48);clearTimeout(chat);chat=setTimeout(()=>say('idle'),9000+Math.random()*6000)}
+function quiet(){clearTimeout(hush);clearTimeout(chat);$('bubble').classList.remove('on')}
+$('wrong').onclick=()=>{say('caught');S.wish(.55,.3,2.6)};
+cv.addEventListener('keydown',e=>{if(e.key===' '&&box.open){e.preventDefault();say('poke');S.wish(.05,.05,.3)}});
 function show(x){sel.forEach((e,i)=>e.value=x[i]);const c={};x.forEach(k=>{if(k!=='none')c[k]=(c[k]||0)+1});$('now').textContent=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k])=>SUBJECTS[k]).join(' + ');
   const title=$('now').textContent;$('now').textContent='Getting '+title+' ready';const wait=S.show(x);
-  wait.then(ok=>{if(ok){$('now').textContent=title;cv.style.visibility=''}},e=>{$('now').textContent='This one could not be drawn on this device.';$('fps').textContent='Please send me this: '+String(e.message||e).slice(0,160);console.error(e)});
+  wait.then(ok=>{if(ok){$('now').textContent=title;cv.style.visibility='';if(box.open)setTimeout(()=>say('hello'),450)}},e=>{$('now').textContent='This one could not be drawn on this device.';$('fps').textContent='Please send me this: '+String(e.message||e).slice(0,160);console.error(e)});
   $('code').replaceChildren(...SLOTS.flatMap((s,i)=>{const p=PARTS[s][x[i]];return p?.code?[el('h3',{textContent:LABEL[i]+': '+p.name}),el('pre',{textContent:p.code.trim(),tabIndex:0})]:[]}))}
 function grow(v){$('grow').value=v;$('gv').textContent=Math.round(v)+'%';S.grow(v/100)}
 function open3d(x,g){if(!stage()){$('now').textContent='This browser cannot draw 3D.';box.showModal();return}
-  rest();clearInterval(timer3);cv.style.visibility='hidden';cv.tabIndex=0;$('spot').append(cv);if(!box.open)box.showModal();show(x);S.turn(0);S.release();S.at(0);grow(g);S.play(true)}
+  rest();quiet();S.playful=true;clearInterval(timer3);cv.style.visibility='hidden';cv.tabIndex=0;$('spot').prepend(cv);if(!box.open)box.showModal();show(x);S.turn(0);S.release();S.at(0);grow(g);S.play(true)}
 $('grow').oninput=e=>{clearInterval(timer3);grow(+e.target.value)};
 $('watch').onclick=()=>{clearInterval(timer3);let v=0;grow(0);timer3=setInterval(()=>{v+=.7;grow(Math.min(100,v));if(v>=100)clearInterval(timer3)},50)};
 for(const b of document.querySelectorAll('[data-n]'))b.onclick=()=>{show(S.random(+b.dataset.n));clearInterval(timer3);grow(100)};
 $('play').onclick=()=>{if(stage())open3d(S.random(2),100)};
-$('close').onclick=()=>box.close();box.onclose=()=>{clearInterval(timer3);S?.play(false);wake()};
+$('close').onclick=()=>box.close();box.onclose=()=>{if(box.open)return;quiet();S&&(S.playful=false);clearInterval(timer3);S?.play(false);wake()};
 // ---- the pet in front of you is alive; the others wait as still pictures. Only one is ever drawn at a time ----
 let scrolled=0,alive=null,nap=0,over=null,still=matchMedia('(prefers-reduced-motion:reduce)').matches;const tag=el('span',{className:'tag'}),note=(b,t)=>{tag.textContent=t;b.append(tag)};
 const secs=[...document.querySelectorAll('#list section')].map(s=>({s,big:[...s.querySelectorAll(s.id==='mixes'?'.ph':'.three .ph:first-child')]}));
