@@ -14,7 +14,7 @@ Read this before editing anything in `parts/`. If several agents work at once, g
 
 ## Files
 - `parts/<subject>.js`: one file per subject. If you were given certain subjects, edit only those files.
-- A new subject also needs a script tag in `preview.html` (the build reads the subjects and their order from there), a stretch value in `GIVE` in `lines.js`, and new pictures from `photos.py`.
+- A new subject also needs a script tag in `preview.html` (the build reads the subjects and their order from there), its own lines in `LINES` and a stretch value in `GIVE` in `lines.js` (the rules for lines are at the top of that file), and new pictures from `photos.py`.
 - `parts/biology.js` has the reference body (octopus). Read it, and read `engine.js` from `const BASE` to the end of `SHAPE` before writing.
 - The GLSL is WebGL 1 (GLSL ES 1.00): floats need a decimal point, loops need constant bounds, no array initialisers, no dynamic indexing except by loop counters. Code sits in JS template strings, so never use a backtick or `${` in it. Name helper functions and globals with a short prefix unique to your subject (for example `tgEar`) because parts of three subjects are compiled together.
 

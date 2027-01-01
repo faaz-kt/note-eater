@@ -3,7 +3,7 @@
 Last updated 1 January 2027. "Decided" is the owner's own word. "Suggested" was Claude's idea and is not agreed yet.
 
 ## Where it stands
-Round 3 of the Blob Catalog is live: 17 subjects, 94 parts, 12 named mixes. The owner has not reviewed round 3 yet.
+Round 3 of the Blob Catalog is live: 17 subjects, 94 parts, 12 named mixes. Every subject and every named mix now has its own lines. The owner has not reviewed round 3 yet.
 
 | Subject (file) | Final body |
 |---|---|
@@ -30,7 +30,7 @@ Round 3 of the Blob Catalog is live: 17 subjects, 94 parts, 12 named mixes. The 
 - Mixes have at most 3 subjects, chosen by the AI from the notes.
 - Several designs per root subject (geography, ocean and volcanoes are separate, not one "Earth").
 - Parts may melt together slightly.
-- Pets speak lines from their subject, and mixes speak lines from both sides. He agreed to a trial.
+- Pets speak lines from their subject, and mixes speak lines from both sides. He agreed to a trial, and on 1 January asked for the rest to be done like the finished ones.
 - Later: a more realistic look, and custom designs for common combinations.
 
 ## He liked
@@ -54,13 +54,12 @@ Mushroom ring (ecology), stone arch (geography, lighter than brick red), two-tai
 
 ## Waiting for him
 1. Round 3 marks and comments.
-2. The frames-per-second line on his phone, tablet and laptop. Nothing has been measured on a real device yet.
-3. Whether the tone of the pet lines is right.
+2. The frames-per-second line on his phone and tablet. Only his laptop has been measured (1 January, hidden browser, its own graphics chip): about 60 frames a second at full sharpness, but in a fresh browser a pet needs 1 to 4.5 seconds to come alive after the page stops moving.
+3. Whether the tone of the pet lines is right. He has not read the ones written last: all subjects except art, zoology, cosmology, biology and astronomy, and all named mixes except biology + astronomy.
 
 ## Next jobs
-1. Once he likes the tone: lines for the other 12 subjects (only art, zoology, cosmology, biology and astronomy have their own) and the other 11 named mixes (only biology + astronomy has its own).
-2. Apply his round 3 comments.
-3. Later: bring the approved looks into the game.
+1. Apply his round 3 comments, and change any lines he does not like (`lines.js`).
+2. Later: bring the approved looks into the game.
 
 ## Known weak spots
 - Psychology's inkblot can look like an open mouth on the head.
