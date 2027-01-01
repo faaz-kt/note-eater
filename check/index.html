@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Blob part check</title>
+<meta name="claude:search" content="A rating page for a blob character's catalogue of parts: tops, sides, skins, floating things, colours and whole mixes, each shown as a small picture, fully grown or half grown. Each person marks a picture good, okay or bad and can type, speak or drop in a comment. Answers are saved per person or can be copied and sent. Pink page, rounded lettering. Also a design review, feedback form or poll.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffa9b8,#3b0f22);--ink:light-dark(#3b0f22,#ffdbe2);--btn:light-dark(#ffd3da,#5e1d38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.35 Fredoka,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:34px;line-height:1.05;margin:0 0 4px;font-weight:600}h2{font-size:26px;line-height:1.1;font-weight:600;margin:0}h3{font-size:17px;line-height:1.15;font-weight:600;margin:0}p{margin:0}
+button,input,textarea{font:inherit;color:var(--ink);border:0;border-radius:14px;min-height:44px}
+button{background:var(--btn);padding:0 15px;cursor:pointer}
+input,textarea{display:block;width:100%;padding:9px 12px;background:transparent;border:2px solid var(--btn)}
+::placeholder{color:inherit;opacity:.75}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.in{max-width:1180px;margin:0 auto;padding:0 16px}
+[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:20px 0 10px}header p{max-width:62ch}
+header label{display:block;max-width:340px;margin-top:10px;font-weight:600}
+#bar{position:sticky;top:0;z-index:2;background:var(--bg);padding:8px 0}
+#bar .in{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+#stages{display:flex;gap:4px;flex:1 1 230px}#stages button{flex:1;padding:0 8px;max-width:160px}
+#stages [aria-pressed=true]{background:var(--ink);color:var(--bg);font-weight:600}
+#send{background:#ffe45c;color:#3b0f22;font-weight:600}
+#count{flex:1 1 120px;font-weight:600}#count small{display:block;font-weight:400;font-size:14px}
+</style>
+<header class="in"><h1>Which blobs look good?</h1><p>Round 2. Tap good, okay or bad, and skip anything you like. Comments are optional: type, or drop text on a card.<span id="micnote" hidden> You can also tap the mic and talk.</span></p>
+<label for="who">Your name<input id="who" maxlength="60" autocomplete="name" placeholder="So we know whose opinion it is"></label></header>
+<div id="bar"><div class="in"><div id="stages" role="group" aria-label="Which stage to look at"><button id="s-full" aria-pressed="true">Fully grown</button><button id="s-half" aria-pressed="false">Half grown</button></div><p id="count" aria-live="polite">&nbsp;</p><button id="copy">Copy</button><button id="send" hidden>Send</button></div></div>
+<style>
+section{padding:18px 0 10px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,156px),1fr));gap:22px 12px;margin-top:10px;align-items:start}
+@media(min-width:700px){.grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:28px 20px}}
+.it{display:flex;flex-direction:column;gap:6px}
+.ph{aspect-ratio:400/420;border-radius:18px;background:light-dark(#ffc3cd,#4d1730) url(full2.webp) 0 0/600% 700%}
+.half .ph{background-image:url(half2.webp)}
+.it p{font-size:14px}
+.mk{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.mk button{padding:0;font-size:15px}
+.mk [aria-pressed=true]{font-weight:600;color:#1d1014}
+.mk [data-m=good][aria-pressed=true]{background:#7be08a}.mk [data-m=okay][aria-pressed=true]{background:#ffe45c}.mk [data-m=bad][aria-pressed=true]{background:#ff6b57}
+.say{display:flex;gap:4px;align-items:flex-start}
+.say textarea{flex:1;max-height:220px;resize:none;field-sizing:content}
+.mic{flex:none;width:44px;padding:0;display:grid;place-items:center}
+.mic svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round}
+.mic[aria-pressed=true]{background:#ff6b57;color:#1d1014}
+.live{display:block;font-size:14px;line-height:1.3}.live:empty{display:none}
+.over{outline:3px dashed var(--ink);outline-offset:5px;border-radius:14px}
+#all{padding-bottom:36px}#all label{display:block;font-weight:600;margin-bottom:6px}
+#all .say textarea{min-height:110px}#out{min-height:140px;margin-top:10px}#all p{margin-top:12px;max-width:62ch}
+</style>
+<main class="in" id="list"></main>
+<div class="in" id="all"><label for="general">Anything else?</label><div id="gbox"></div><textarea id="out" readonly hidden aria-label="Your answers, to copy by hand"></textarea>
+<p id="priv">Saved answers and names can be read by the person who owns this page, and by Claude when they ask it to.</p></div>
+<script>
+{
+// ---- change these for the next round: the round name, the list, and the photo sheets ----
+const ROUND="r2",GROUPS=[
+ {"t": "Tops", "i": [["top-biology", "Leafy sprout", "Biology", "Redrawn"], ["top-ocean", "Breaking wave", "Ocean", "Redrawn"], ["top-volcano", "Crater with lava", "Volcanoes", "New"], ["top-weather", "Fluffy cloud", "Weather", "Redrawn"], ["top-physics", "Sparking magnet", "Physics", "Redrawn"], ["top-engineering", "Little steam engine", "Engineering", "Redrawn"]]}, 
+ {"t": "Sides", "i": [["sides-space", "Planet ring and moon", "Astronomy", "Touched up"], ["sides-cosmology", "Light halo", "Cosmology", "New"], ["sides-history", "Painted jug ears", "History", "Touched up"], ["sides-chemistry", "Bubbling flasks", "Chemistry", "Redrawn"], ["sides-literature", "Paper collar", "Literature", "New"]]}, 
+ {"t": "Skins", "i": [["skin-biology", "Living cell", "Biology", "Touched up"], ["skin-zoology", "Cheetah spots", "Zoology", "Redrawn"], ["skin-space", "Starry milky way", "Astronomy", "Touched up"], ["skin-psychology", "Inkblot belly", "Psychology", "Same as before"]]}, 
+ {"t": "Floating things", "i": [["floating-languages", "Speech bubbles", "Languages", "Redrawn"], ["floating-physics", "Pet atom", "Physics", "New"], ["floating-volcano", "Smoke and embers", "Volcanoes", "Redrawn"], ["floating-society", "Little crowd", "Society", "Redrawn"]]}, 
+ {"t": "Colours", "i": [["colour-biology", "Chlorophyll green", "Biology", "Touched up"], ["colour-zoology", "Cheetah gold", "Zoology", "Touched up"], ["colour-ocean", "Deep to shallow water", "Ocean", "Redrawn"], ["colour-volcano", "Cracked rock, hot base", "Volcanoes", "Touched up"], ["colour-weather", "Blue sky, soft clouds", "Weather", "Touched up"], ["colour-space", "Midnight purple", "Astronomy", "Touched up"], ["colour-physics", "Electric yellow", "Physics", "Same as before"], ["colour-chemistry", "Reaction orange", "Chemistry", "Touched up"], ["colour-engineering", "Brushed steel", "Engineering", "Same as before"], ["colour-psychology", "Misty lilac", "Psychology", "Same as before"], ["colour-society", "Patchwork", "Society", "Redrawn"], ["colour-history", "Old copper", "History", "Touched up"], ["colour-languages", "Notebook paper", "Languages", "Touched up"], ["colour-art", "Marbled ink", "Art", "New"]]}, 
+ {"t": "Whole mixes", "i": [["mix1", "Mix 1", "Biology, Ocean, Astronomy, Languages", "New"], ["mix2", "Mix 2", "Society, Weather, History", "New"], ["mix3", "Mix 3", "Astronomy, Volcanoes, Cosmology, Physics", "New"], ["mix4", "Mix 4", "Physics, Engineering, Chemistry", "New"], ["mix5", "Mix 5", "Zoology, Biology, Literature, Languages", "New"], ["mix6", "Mix 6", "Ocean, Biology, Engineering, Chemistry, Society", "New"]]}];
+// where each photo sits on the sheets (full2.webp and half2.webp)
+const PHOTOS=["colour-art", "colour-biology", "colour-chemistry", "colour-engineering", "colour-history", "colour-languages", "colour-ocean", "colour-physics", "colour-psychology", "colour-society", "colour-space", "colour-volcano", "colour-weather", "colour-zoology", "floating-languages", "floating-physics", "floating-society", "floating-volcano", "mix1", "mix2", "mix3", "mix4", "mix5", "mix6", "sides-chemistry", "sides-cosmology", "sides-history", "sides-literature", "sides-space", "skin-biology", "skin-psychology", "skin-space", "skin-zoology", "top-biology", "top-engineering", "top-ocean", "top-physics", "top-volcano", "top-weather"],COLS=6,ROWS=7;
+
+const $=i=>document.getElementById(i),el=(t,o={},...k)=>{const e=document.createElement(t);Object.assign(e,o);e.append(...k);return e};
+// A = this person's answers in this round. Half-grown answers use the same id with "-half" at the end.
+const KEY='blob-check-'+ROUND;let A={},who='',half=false;try{const s=JSON.parse(localStorage.getItem(KEY))||{};A=s.A||{};who=s.who||''}catch{}
+const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({A,who}))}catch{}};
+const names={},cards={},mics={},live={},K=id=>half&&id!=='general'?id+'-half':id;
+const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+function field(id,fid,hint,label){
+  const note=el('textarea',{id:fid,placeholder:hint,rows:1,maxLength:2000,oninput:e=>edit(K(id),{note:e.target.value})});note.setAttribute('aria-label',label);
+  const mic=el('button',{className:'mic',hidden:true,onclick:()=>talk(id)});mic.innerHTML=MIC;mic.setAttribute('aria-label','Speak: '+label);mic.setAttribute('aria-pressed','false');
+  const l=el('small',{className:'live'});l.setAttribute('aria-live','polite');mics[id]=mic;live[id]=l;
+  return[el('div',{},el('div',{className:'say'},note,mic),l),note]}
+const noteBox=id=>id==='general'?$('general'):cards[id].note;
+function addText(id,t,key=K(id)){t=t.trim();if(!t)return;const old=(A[key]?.note||'').trimEnd();edit(key,{note:(old?old+' ':'')+t});if(key===K(id))noteBox(id).value=A[key].note}
+function droppable(c,id){let n=0;const off=()=>{n=0;c.classList.remove('over')};
+  c.addEventListener('dragenter',e=>{e.preventDefault();n++;c.classList.add('over')});c.addEventListener('dragleave',()=>{if(--n<1)off()});
+  c.addEventListener('dragover',e=>{e.preventDefault();e.dataTransfer.dropEffect='copy'});
+  c.addEventListener('drop',e=>{e.preventDefault();off();addText(id,e.dataTransfer.getData('text/plain'))})}
+function card(id,name,subject,tag){names[id]=name+' ('+subject+')';
+  const mk=el('div',{className:'mk'});mk.setAttribute('role','group');mk.setAttribute('aria-label',name);
+  for(const[m,t]of[['good','Good'],['okay','Okay'],['bad','Bad']]){const b=el('button',{textContent:t,onclick:()=>edit(K(id),{mark:A[K(id)]?.mark===m?'':m})});b.dataset.m=m;mk.append(b)}
+  const[box,note]=field(id,'n-'+id,'Comment','Comment on '+name),ph=el('div',{className:'ph'}),n=PHOTOS.indexOf(id);
+  ph.setAttribute('role','img');ph.setAttribute('aria-label',name+' on the blob');ph.style.backgroundPosition=(n%COLS)/(COLS-1)*100+'% '+Math.floor(n/COLS)/(ROWS-1)*100+'%';
+  const c=el('div',{className:'it'},ph,el('h3',{textContent:name}),el('p',{textContent:subject+'. '+tag}),mk,box);cards[id]={mk,note};droppable(c,id);return c}
+for(const g of GROUPS){const d=el('div',{className:'grid'});for(const i of g.i)d.append(card(...i));$('list').append(el('section',{},el('h2',{textContent:g.t}),d))}
+$('gbox').append(field('general','general','Optional','Anything else')[0]);droppable($('all'),'general');
+const total=Object.keys(names).length;
+function show(id,force){const a=A[K(id)]||{},n=noteBox(id);if(force||document.activeElement!==n)n.value=a.note||'';if(id!=='general')for(const b of cards[id].mk.children)b.setAttribute('aria-pressed',b.dataset.m===a.mark)}
+const showAll=f=>{for(const id of[...Object.keys(names),'general'])show(id,f);count()};
+// On claude.ai answers save online. On an ordinary website they stay on this device until the person sends them.
+const WEB=!window.claude,SEND=WEB?'Kept on this device. Tap Send when done.':'Not saved online. When done, tap Copy and send it.';let where=WEB?SEND:'Connecting';
+if(WEB){$('send').hidden=false;$('priv').textContent='Your answers stay on this device until you tap Send or Copy. If you use the mic, your browser turns your voice into text, which may use its maker\u2019s online service.'}
+function count(s){const n=Object.keys(names).filter(i=>A[K(i)]?.mark).length;$('count').replaceChildren(n+' of '+total+' marked',el('small',{textContent:s||where}))}
+// Everyone has one saved record of their own, holding every round. Nobody else can change it.
+let doc=null,ready=false,seen={},dirty=false,busy=false,timer=0;
+function edit(key,change){A[key]={mark:'',note:'',...A[key],...change};changed();show(key.replace(/-half$/,''))}
+function changed(){keep();dirty=true;count();clearTimeout(timer);timer=setTimeout(send,700)}
+async function send(){if(!doc||!ready||busy||!dirty)return;busy=true;dirty=false;count('Saving');
+  try{await doc.set({...seen,name:who,[ROUND]:A});where='Saved'}catch(e){where=SEND;doc=e.code==='unavailable'?doc:null;dirty=true;console.warn(e)}
+  busy=false;count();if(dirty&&where==='Saved')send()}
+$('who').value=who;$('who').oninput=e=>{who=e.target.value;changed()};
+showAll();
+if(!WEB)(async()=>{const off=setTimeout(()=>{if(!ready){where=SEND;count()}},12000);
+  const[db,user]=await Promise.all([window.claude?.use?.('db'),window.claude?.use?.('user')].map(p=>Promise.resolve(p).catch(()=>null)));
+  const me=db&&user?await user.id():null;if(!me||await user.can('data.write')===false){clearTimeout(off);where=SEND;count();return}
+  doc=db.doc('votes/'+me);
+  doc.onSnapshot(s=>{if(s.metadata?.fromCache)return;clearTimeout(off);const d=s.exists?s.data():{};seen={...d};
+    if(!dirty&&!busy){if(d[ROUND])A=JSON.parse(JSON.stringify(d[ROUND]));if(d.name&&document.activeElement!==$('who')){who=String(d.name);$('who').value=who}}
+    if(!ready){ready=true;where='Saved';if(dirty&&d[ROUND])A={...d[ROUND],...A};if(!d[ROUND]&&Object.keys(A).length)dirty=true;send()}
+    keep();showAll()},e=>{where=SEND;doc=null;count();console.warn(e)})})();
+// Talking: one box listens at a time. Tapping another mic finishes the first box, then moves on.
+let D=null,target=null,tkey='';
+const mark=id=>{for(const k in mics)mics[k].setAttribute('aria-pressed',k===id)};
+const SORRY={not_granted:'The microphone is not allowed here. You can still type.',dismissed:'Tap the mic again when you are ready.',unavailable:'Talking is not available here. You can still type.',rate_limited:'The microphone is busy. Try again in a moment.',time_limit:'It stopped after an hour. Tap to go on.'};
+function talk(id){if(!D)return;const on=D.active();
+  if(on&&target===id){D.stop();return}
+  const go=()=>{if(target&&live[target])live[target].textContent='';target=id;tkey=K(id);mark(id);live[id].textContent='Starting'};
+  if(on)D.stop().then(go);else go();
+  D.start().then(()=>{if(target===id&&live[id].textContent==='Starting')live[id].textContent='Listening. Tap the mic to stop.'})
+    .catch(e=>{if(e.code==='stopped')return;live[id].textContent=SORRY[e.code]||'The microphone did not work. Try again.';if(e.code==='not_granted'||e.code==='unavailable')for(const k in mics)mics[k].hidden=true})}
+// The browser's own voice typing (Chrome, Edge, Samsung Internet, Safari), made to answer to the same calls as Claude's
+function browserVoice(){const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return null;
+  const on={p:[],f:[],s:[]},tell=(k,v)=>on[k].forEach(f=>f(v));let r=null,ended=Promise.resolve(),end=()=>{},why='stopped',used=0;
+  return{active:()=>!!r,onPartial:f=>on.p.push(f),onFinal:f=>on.f.push(f),onState:f=>on.s.push(f),stop(){r?.stop();return ended},
+    async start(){if(r)await ended;ended=new Promise(x=>end=x);why='stopped';used=0;const me=r=new SR();me.lang=navigator.language?.startsWith('en')?'en-IN':navigator.language||'en-IN';me.interimResults=true;me.continuous=!/Android/i.test(navigator.userAgent);
+      me.onresult=e=>{let guess='';for(let i=used;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal){tell('f',{text:' '+t.trim()});used=i+1}else guess+=t}tell('p',{text:guess})};
+      me.onerror=e=>{why={'not-allowed':'not_granted','service-not-allowed':'unavailable','language-not-supported':'unavailable',network:'upstream_error','audio-capture':'not_granted'}[e.error]||'stopped'};
+      me.onend=()=>{r=null;tell('s',{state:'idle',reason:why});end();if(why==='not_granted'||why==='unavailable')for(const k in mics)mics[k].hidden=true};
+      tell('s',{state:'starting'});me.start();tell('s',{state:'listening'})}}}
+(async()=>{D=WEB?browserVoice():await window.claude.use?.('dictation')||null;if(!D)return;
+  for(const k in mics)mics[k].hidden=false;$('micnote').hidden=false;
+  D.onPartial(({text})=>{if(target&&text)live[target].textContent=text});
+  D.onFinal(({text})=>{if(target){addText(target,text,tkey);live[target].textContent=D.active()?'Listening. Tap the mic to stop.':''}});
+  D.onState(({state,reason})=>{if(state==='idle'){mark(null);if(target)live[target].textContent=['stopped','viewer_stopped','hidden'].includes(reason)?'':SORRY[reason]||'The microphone stopped. Tap to try again.'}else if(state!=='finishing')mark(target)})})();
+function stage(h){if(h===half)return;if(D?.active())D.stop();half=h;$('s-half').setAttribute('aria-pressed',h);$('s-full').setAttribute('aria-pressed',!h);$('list').classList.toggle('half',h);showAll(true)}
+$('s-full').onclick=()=>stage(false);$('s-half').onclick=()=>stage(true);
+function answers(){const line=(k,n)=>A[k]?.mark||A[k]?.note?[n+': '+[A[k].mark,A[k].note].filter(Boolean).join(', ')]:[],I=Object.keys(names);
+  const t=['Blob check, round 2, from '+(who||'no name'),...I.flatMap(i=>line(i,names[i])),...I.flatMap(i=>line(i+'-half','Half grown, '+names[i])),...line('general','Anything else')].join('\n');return t}
+$('copy').onclick=async()=>{const t=answers();try{await navigator.clipboard.writeText(t);$('copy').textContent='Copied'}catch{const o=$('out');o.hidden=false;o.value=t;o.focus();o.select();$('copy').textContent='See below'}
+  setTimeout(()=>$('copy').textContent='Copy',2500)};
+$('send').onclick=async()=>{if(!navigator.share){$('copy').click();return}try{await navigator.share({text:answers()})}catch(e){if(e.name!=='AbortError')$('copy').click()}};
+}
+</script>
+</body>
+</html>
