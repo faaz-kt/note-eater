@@ -22,4 +22,6 @@ A 3D jelly blob you can poke, pull and teach. It is one web page (`index.html`) 
 - **The facts** (`NOTES`) hold each true line, its wrong version, and the question that fixes it. They are written by hand for now.
 - **Faces** (`MOODS`), **lines** (`SAY`) and **sounds** (`FX`) can all be edited. Every sound is made by the page, with no audio files.
 
-It cannot read your own notes yet. Progress is saved only in your browser, and nothing you do is sent anywhere. The page only loads its font from Google Fonts.
+**Your own notes:** tap **+ My notes**, copy the instructions into an AI app with a photo of your page, and paste the answer back. Delete any bad questions, then play. Each set gets its own colour.
+
+The page does not read photos itself. Your sets and progress are saved only in your browser, and the page sends nothing anywhere. The page only loads its font from Google Fonts.

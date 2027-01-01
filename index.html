@@ -48,12 +48,17 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 #card small{display:block;font-size:14px;margin-bottom:3px;opacity:.75}
 #game .row button{flex:1}
 #game .opts{display:grid;gap:6px;margin-bottom:8px;pointer-events:auto}
-#notes{border:0;border-radius:22px;padding:20px;width:min(440px,calc(100% - 28px));max-height:84%;overflow:auto;background:light-dark(#fff,#4d1730);color:var(--ink)}
-#notes::backdrop{background:#3b0f2299}
-#notes h2{outline:0;margin:0;font-size:24px;line-height:1.1;font-weight:600}
-#notes ul{list-style:none;padding:0;margin:12px 0}
-#notes li{padding:9px 0;border-top:1px solid var(--btn)}
-#notes li small{display:block;font-size:14px;font-weight:600}
+#notes,#mine{border:0;border-radius:22px;padding:20px;width:min(440px,calc(100% - 28px));max-height:84%;overflow:auto;background:light-dark(#fff,#4d1730);color:var(--ink)}
+#notes::backdrop,#mine::backdrop{background:#3b0f2299}
+#notes h2,#mine h2{outline:0;margin:0;font-size:24px;line-height:1.1;font-weight:600}
+#notes ul,#mine ul{list-style:none;padding:0;margin:12px 0}
+#notes li,#mine li{padding:9px 0;border-top:1px solid var(--btn)}
+#notes li small,#mine li small{display:block;font-size:14px;font-weight:600}
+#mine{-webkit-user-select:text;user-select:text}
+#mine p{margin:8px 0}#mine li button{margin-top:6px;min-height:36px}
+#mine input,#mine textarea{display:block;width:100%;height:auto;margin:10px 0;padding:10px;font:inherit;font-size:16px;color:inherit;background:transparent;border:2px solid var(--btn);border-radius:12px}
+#subs.row{flex-wrap:nowrap;justify-content:safe center;overflow-x:auto}#subs button{flex:none}
+#card{max-height:32vh;overflow:auto}
 #start,.go,#teach,#catch{background:#ffe45c;color:#3b0f22}
 #fps{font-size:14px}
 [hidden]{display:none!important}
@@ -68,7 +73,7 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 <footer>
 <div id="game"></div>
 <div id="home">
-<div class="row" role="group" aria-label="Subject"><button data-s="bio" aria-pressed="true">Biology</button><button data-s="ast" aria-pressed="false">Astronomy</button><button data-s="mix" aria-pressed="false">Both</button><button id="again">New one</button></div>
+<div class="row" id="subs" role="group" aria-label="Subject"><button id="add">+ My notes</button><button data-s="bio" aria-pressed="true">Biology</button><button data-s="ast" aria-pressed="false">Astronomy</button><button data-s="mix" aria-pressed="false">Both</button><button id="again">New one</button></div>
 <div class="row"><div id="meter"><span id="stage">Newborn</span><div id="bar"><i></i></div></div></div>
 <div class="row"><button id="brain">See its brain</button><button id="start">Start a round</button></div>
 <button id="tools" aria-expanded="false">Test tools</button>
@@ -79,6 +84,18 @@ input{display:block;width:100%;height:28px;margin:0;accent-color:var(--ink)}
 </div>
 <p id="fps">Measuring speed</p>
 </footer>
+<dialog id="mine" aria-labelledby="mt"><h2 id="mt" tabindex="-1" autofocus>My notes</h2>
+<p>1. Copy the instructions. 2. Paste them into Gemini with a photo of your page. 3. Paste its answer here.</p>
+<button id="copy" class="go">Copy instructions</button>
+<textarea id="how" readonly hidden rows="5" aria-label="Instructions to copy by hand"></textarea>
+<input id="sname" maxlength="18" placeholder="Name, like Group theory" aria-label="Name of this set">
+<textarea id="paste" rows="5" placeholder="Paste Gemini's answer here" aria-label="Gemini's answer"></textarea>
+<button id="check">Show questions</button>
+<p id="msg" aria-live="polite"></p>
+<ul id="found"></ul>
+<button id="keep" class="go" hidden>Save and play</button>
+<ul id="mysets"></ul>
+<button id="mc">Close</button></dialog>
 <dialog id="notes" aria-labelledby="nt"><h2 id="nt" tabindex="-1" autofocus></h2><p id="ns"></p><ul id="nl"></ul><button id="nc">Close</button></dialog>
 <script id="fs" type="x-shader">
 precision highp float;
@@ -86,6 +103,7 @@ uniform vec2 res,lids,look,pull,anchor,tip,lean;
 uniform vec3 tint;
 uniform vec3 dent;            // x, y, strength (negative bulges out)
 uniform vec4 bio,ast;           // each: colour, skin, limbs, top (0 to 1)
+uniform vec4 own;               // your own notes: a colour, and how much of it
 uniform float lift,time,breath,tall,wob,curve,openM,joy,pup,slant,smirk,blush;
 const float FLOOR=-1.05;
 float smin(float a,float b,float k){float h=max(k-abs(a-b),0.)/k;return min(a,b)-h*h*k*.25;}
@@ -216,6 +234,7 @@ void main(){
     vec3 lo=mix(mix(vec3(.0,.36,.42),vec3(.05,.42,.16),bio.x),vec3(.1,.07,.36),ast.x);
     vec3 hi=mix(mix(vec3(.12,.79,.7),vec3(.45,.86,.3),bio.x),vec3(.4,.32,.86),ast.x);
     vec3 col=mix(lo,hi,dif)*tint;
+    col=mix(col,mix(own.rgb*.5,own.rgb,dif),own.a);
     col+=vec3(.25,.42,.2)*(1.-ast.x)*smoothstep(.5,-1.05,p.y)*.35;
     float s=1.+tall+breath;
     vec2 f=p.xy-lean*vec2(.55,.2)-pull*.22-look*vec2(.1,.07);
@@ -234,7 +253,7 @@ void main(){
     vec3 h=normalize(L-rd);
     col+=pow(max(dot(n,h),0.),70.)*.5;
     if(n.z>0.&&onRing<.5&&length(q-vec3(0.,-.06,0.))<1.6)col=face(col,f-vec2(0.,.1));
-    col+=mix(mix(vec3(.55,.95,.8),vec3(.85,1.,.6),bio.x),vec3(.95,.6,1.),ast.x)*fr*mix(.28,.42,max(bio.y,ast.y))*(1.-onRing);
+    col+=mix(mix(mix(vec3(.55,.95,.8),vec3(.85,1.,.6),bio.x),vec3(.95,.6,1.),ast.x),own.rgb*.5+.5,own.a)*fr*mix(.28,.42,max(bio.y,ast.y))*(1.-onRing);
     c=mix(c,vec4(clamp(col,0.,1.),1.),cover);
   }
   gl_FragColor=c;
@@ -312,16 +331,20 @@ const PURE={bio:{from:['bio','bio','bio','bio'],tint:[1,1,1]},ast:{from:['ast','
 const pick=a=>a[Math.floor(Math.random()*a.length)];
 function roll(){const c=pick(['bio','ast']),o=c==='bio'?'ast':'bio';   // body parts never match the colour, so it always reads as a mix
   return{from:[c,pick([c,o]),o,pick([c,o])],tint:[0,1,2].map(()=>.82+Math.random()*.36)}}
-let mixCard=roll();const card=()=>PURE[subj]||mixCard;
-const now4={bio:[0,0,0,0],ast:[0,0,0,0]},tint=[1,1,1];
+let mixCard=roll();// Sets made from your own notes. They are kept only in this browser.
+const COLOURS=[[1,.55,.12],[.22,.55,1],[.98,.8,.1],[.93,.27,.22],[.55,.6,.68]];
+let sets=[];try{sets=JSON.parse(localStorage.getItem('note-eater-sets'))||[]}catch{}
+const ownCard=x=>({from:['','','',''],tint:[1,1,1],own:COLOURS[x.colour%COLOURS.length]});
+const card=()=>{const x=sets.find(x=>x.id===subj);return x?ownCard(x):PURE[subj]||mixCard};
+const now4={bio:[0,0,0,0],ast:[0,0,0,0]},tint=[1,1,1],ownNow=[1,.55,.12,0];
 const NAMES={bio:['green','see-through','reaching arms','leaves'],ast:['space purple','starry','a ring','a star tip']};
 const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 const parts=x=>[ss(0,.65,x),ss(.15,.75,x),ss(.3,.92,x),ss(.55,1,x)]; // colour first, then skin, limbs, top
 function setGrow(v){g=Math.max(0,Math.min(1,v));$('grow').value=Math.round(g*100);document.querySelector('#bar i').style.width=g*100+'%';
-  $('stage').textContent=(g<.05?'Newborn':g<.35?'Changing colour':g<.65?'Growing parts':g<.97?'Nearly there':'Fully grown')+', '+Math.round(g*100)+'%';
+  $('stage').textContent=(g<.05?'Newborn':g<.35||card().own&&g<.97?'Changing colour':g<.65?'Growing parts':g<.97?'Nearly there':'Fully grown')+', '+Math.round(g*100)+'%';
   $('tip').textContent=subj!=='mix'?g>=.97?'You taught it everything here.':'It mixes up your notes. Catch it.':g<.97?'A mix of both. Keep catching mistakes to see what it becomes.':'It became: '+card().from.map((k,i)=>NAMES[k][i]).join(', ')+'.'}
-function setSubj(k){subj=k;document.querySelectorAll('[data-s]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===k));setGrow(g)}
-document.querySelectorAll('[data-s]').forEach(b=>b.addEventListener('click',()=>{setSubj(b.dataset.s);setGrow(known());save();S.sq.v+=1.5}));
+function setSubj(k){subj=k;pts[k]||={};document.querySelectorAll('[data-s]').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.s===k);if(b.dataset.s===k)b.scrollIntoView({block:'nearest',inline:'nearest'})});setGrow(g)}
+$('subs').addEventListener('click',e=>{const k=e.target.dataset.s;if(!k)return;setSubj(k);setGrow(known());save();S.sq.v+=1.5});
 $('again').addEventListener('click',()=>{idle=0;mixCard=roll();setPers(pick(['cheeky','eager','gloomy']));setMood('happy');pts[subj]={};setGrow(0);save();speak('happy')});
 $('mute').addEventListener('click',()=>{quiet=!quiet;try{localStorage.setItem('note-eater-quiet',quiet?'1':'0')}catch{}label();if(!quiet){wake();sound('happy')}});
 $('grow').addEventListener('input',e=>{idle=0;setGrow(e.target.value/100)});
@@ -397,6 +420,51 @@ function fix(x){const it=item(R.open[R.n]);R.caught++;
   if(x===it[4]){gain();corrected();reply('Exactly')}
   else{R.missed.push(it[0]);reply('Good catch, but it should be:','gotcha','surprised')}}
 $('start').addEventListener('click',begin);
+const HOW=`Read my notes in the attached photo or file. Use only what is written there. Make 8 to 12 facts from different parts.
+
+Reply with a JSON list inside a code block, with no citation marks. Each item looks like this:
+{"topic":"1 to 3 words","true":"one short true sentence","wrong":"the same sentence with one mistake","question":"a short question that fixes the mistake","answer":"the right choice","others":["wrong choice","wrong choice"],"line":"the line in my notes this came from"}
+
+Rules:
+- "wrong" changes exactly one word, number, symbol or condition, to something a student could really mix up.
+- Check every "wrong" sentence again before replying. It must be definitely false. If it could be true, change it or drop the fact.
+- The three choices are about the same topic and similar in length.
+- Write symbols as normal characters, not LaTeX. Copy names exactly.
+- If you are not sure what something in my notes says, leave that fact out.
+After the code block, list anything in my notes that looks wrong or missing.`;
+let found=[];
+function readAnswer(text){
+  let t=text.replace(/\[cite[^\]]*\]/g,'');
+  const block=t.match(/```(?:json)?\s*([\s\S]*?)```/i);if(block)t=block[1];
+  t=t.slice(t.indexOf('['),t.lastIndexOf(']')+1)
+     .replace(/\\(["\\\/bfnrt]|u[0-9a-fA-F]{4})|\\/g,(m,ok)=>ok?m:'\\\\');   // a lone backslash, as in H\G, is kept as it is
+  const c=v=>typeof v==='string'?v.trim():'';
+  return JSON.parse(t).map(x=>[c(x.topic),c(x.true),c(x.wrong),c(x.question),c(x.answer),c(x.others?.[0]),c(x.others?.[1])])
+    .filter(a=>a.every(Boolean)&&a[1]!==a[2]&&new Set(a.slice(4)).size===3)}
+function showFound(){$('found').replaceChildren(...found.map((a,i)=>{const li=el('li','');
+    li.append(el('small',a[0]),el('div','True: '+a[1]),el('div','It will also say: '+a[2]),el('div',a[3]+' Right: '+a[4]+'. Not: '+a[5]+'; '+a[6]+'.'),
+      el('button','Delete',{onclick:()=>{found.splice(i,1);showFound()}}));return li}));
+  $('keep').hidden=found.length<5;
+  $('msg').textContent=found.length<5?`${found.length} good questions. A set needs at least 5.`:`${found.length} questions. Delete any that are wrong or too easy, then save.`}
+function showSets(){
+  for(const b of $('subs').querySelectorAll('.own'))b.remove();
+  for(const x of sets){NOTES[x.id]={title:x.name,items:x.items};const b=el('button',x.name,{className:'own'});b.dataset.s=x.id;b.setAttribute('aria-pressed',x.id===subj);$('subs').insertBefore(b,$('again'))}
+  $('mysets').replaceChildren(...sets.map(x=>{const li=el('li','');li.append(el('small',`${x.name}: ${x.items.length} questions`),
+    el('button','Delete this set',{onclick:e=>{const b=e.target;if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Tap again to delete';return}
+      sets=sets.filter(y=>y.id!==x.id);delete pts[x.id];delete NOTES[x.id];if(subj===x.id){setSubj('bio');setGrow(known())}storeSets();showSets();save()}}));return li}))}
+function storeSets(){try{localStorage.setItem('note-eater-sets',JSON.stringify(sets));return true}catch{return false}}
+$('add').addEventListener('click',()=>{idle=0;showSets();$('mine').showModal()});
+$('mc').addEventListener('click',()=>$('mine').close());
+$('copy').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(HOW);$('copy').textContent='Copied'}
+  catch{const h=$('how');h.hidden=false;h.value=HOW;h.select();$('copy').textContent='Press and hold below to copy'}});
+$('check').addEventListener('click',()=>{try{found=readAnswer($('paste').value);showFound()}
+  catch{found=[];showFound();$('msg').textContent='I could not read that. Paste the whole code block from Gemini.'}});
+$('keep').addEventListener('click',()=>{const used=sets.map(x=>x.colour),free=COLOURS.findIndex((_,i)=>!used.includes(i));
+  const x={id:'my'+Date.now(),name:$('sname').value.trim()||'My notes '+(sets.length+1),colour:free<0?sets.length:free,items:found};
+  sets.push(x);if(!storeSets()){sets.pop();$('msg').textContent='This browser would not save it.';return}
+  found=[];$('found').replaceChildren();$('keep').hidden=true;$('msg').textContent='';$('paste').value=$('sname').value='';
+  showSets();setSubj(x.id);setGrow(0);save();$('mine').close();speak('eat')});
+showSets();
 $('tools').addEventListener('click',()=>{const o=$('lab').hidden;$('lab').hidden=!o;$('tools').setAttribute('aria-expanded',o)});
 $('brain').addEventListener('click',()=>{const L=['Shaky','Getting there','Solid'];$('nt').textContent=subj==='mix'?'Cell and sky':NOTES[subj].title;
   $('ns').textContent='These are the notes it ate, and how well it knows each one.';
@@ -529,6 +597,8 @@ function update(dt){
   S.lx.to=look[0]*.07+S.px.x*.2;S.ly.to=S.py.x*.16;const pt=parts(g),cd=card(),ez=1-Math.exp(-dt*3.5);
   for(let i=0;i<4;i++)for(const k in now4)now4[k][i]+=((cd.from[i]===k?pt[i]:0)-now4[k][i])*ez;
   for(let i=0;i<3;i++)tint[i]+=(1+(cd.tint[i]-1)*pt[0]-tint[i])*ez;
+  for(let i=0;i<3;i++)if(cd.own)ownNow[i]+=(cd.own[i]-ownNow[i])*ez;
+  ownNow[3]+=((cd.own?.88+.12*pt[0]:0)-ownNow[3])*ez;
   lift=now4.ast[2]*(.17+(still.matches?0:Math.sin(now*1.6)*.05))*(mood==='sleepy'?.25:1);
   S.tx.k=S.ty.k=holdTip?320:85;S.tx.c=S.ty.c=holdTip?24:4.5;
   if(!holdTip){S.tx.to=-S.lx.x*.6;S.ty.to=-S.sq.x*.4}
@@ -544,7 +614,7 @@ function draw(){
   gl.uniform2f(U.pull,S.px.x,S.py.x);gl.uniform2f(U.anchor,...anchor);
   gl.uniform2f(U.tip,S.tx.x,S.ty.x);gl.uniform2f(U.lean,S.lx.x,S.ly.x);
   gl.uniform3f(U.dent,dent[0],dent[1],S.dent.x);
-  gl.uniform4f(U.bio,...now4.bio);gl.uniform4f(U.ast,...now4.ast);gl.uniform3f(U.tint,...tint);gl.uniform1f(U.lift,lift);
+  gl.uniform4f(U.bio,...now4.bio);gl.uniform4f(U.ast,...now4.ast);gl.uniform3f(U.tint,...tint);gl.uniform4f(U.own,...ownNow);gl.uniform1f(U.lift,lift);
   gl.uniform1f(U.time,now%600);gl.uniform1f(U.breath,breath);
   gl.uniform1f(U.tall,Math.max(-.5,Math.min(.45,cur.tall+S.sq.x+(calm?0:cur.shake*Math.sin(now*30)*.035))));gl.uniform1f(U.wob,calm?0:wob);
   const talk=now<talkTill?.12+.5*Math.abs(Math.sin(now*17)*Math.sin(now*7.3+1)):0;
@@ -572,7 +642,7 @@ cv.addEventListener('webglcontextrestored',()=>location.reload());
 setGrow(0);setPers(pers);
 const h=window.claude?.hot;h?.snapshot?.(state);
 const boot=d=>{if(!d)try{d=JSON.parse(localStorage.getItem('note-eater'))}catch{}
-  if(d&&/^(bio|ast|mix)$/.test(d.subj)){if(d.mixCard)mixCard=d.mixCard;if(d.pers in PERS)setPers(d.pers);if(d.pts)pts={...pts,...d.pts};setSubj(d.subj);setGrow(+d.g||0);if(d.R){R=d.R;draw2()}}
+  if(d&&(/^(bio|ast|mix)$/.test(d.subj)||NOTES[d.subj])){if(d.mixCard)mixCard=d.mixCard;if(d.pers in PERS)setPers(d.pers);if(d.pts)pts={...pts,...d.pts};setSubj(d.subj);setGrow(+d.g||0);if(d.R){R=d.R;draw2()}}
   else save()};
 if(h?.ready)h.ready(boot);else boot(h?.data);
 if(!gl)fail('no webgl');else try{init();requestAnimationFrame(frame)}catch(e){fail(e)}
