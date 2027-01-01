@@ -157,8 +157,8 @@ void main(){
     vec3 col=blend(plain,own,fillC);
     col+=mix(vec3(.2,.34,.16),GLOW*.35,gC)*smoothstep(.5,-1.05,p.y)*.35;
     float s=1.+tall+breath;
-    vec2 f=p.xy-vec2(sway*.12*(p.y-FLOOR),0.)-look*vec2(.1,.07);f.y=(f.y-FLOOR)/s+FLOOR;
-    vec2 ff=(f-vec2(0.,.1)-FACEMOVE*gB)/mix(1.,FACESIZE,gB);   // the same place measured from the face
+    vec2 f=p.xy-vec2(sway*.12*(p.y-FLOOR),0.);f.y=(f.y-FLOOR)/s+FLOOR;
+    vec2 ff=(f-vec2(0.,.1)-FACEMOVE*gB)/mix(1.,FACESIZE,gB);   // the same place measured from the face. Only the face follows the cursor, never the skin
     // the face area stays calm
     float calm=smoothstep(.0,.25,ell(ff-vec2(0.,.02),vec2(.6,.36))),front=smoothstep(0.,.15,n.z);
     if(n.z<0.)calm=1.;
@@ -195,7 +195,7 @@ void main(){
     vec3 h=normalize(L-rd),rr=reflect(RD,n);
     // wet highlights: a small bright point, a soft window, and the sky along the edges
     col+=gloss*(pow(max(dot(n,h),0.),70.)*.45*lit+.13*smoothstep(.72,.9,dot(rr,L))*lit+.07*smoothstep(-.1,.8,rr.y)*(.3+fr));
-    if(n.z>0.&&part<.5&&p.z>0.)col=mix(face(col,ff),col,part*2.);
+    if(n.z>0.&&part<.5&&p.z>0.)col=mix(face(col,ff-look*vec2(.055,.04)),col,part*2.);
     col+=mix(vec3(.55,.95,.8),GLOW,gC)*fr*mix(.16,.36,gloss)*(1.-part*.6)*ao;
     col+=em;
     c=mix(c,vec4(clamp(col,0.,1.),1.),cover);

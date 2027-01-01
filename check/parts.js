@@ -1198,7 +1198,7 @@ body:{name:'canvas on an easel',top:{move:[0,-.03,-.02],size:.94},sides:{move:[0
   float arbW,arbP;   // wood, and thick paint running over the top edge
   float arbB(vec3 p,vec3 b,float r){vec3 e=abs(p)-b+r;return length(max(e,0.))+min(max(e.x,max(e.y,e.z)),0.)-r;}
   float arbE(vec2 p){                                                                            // how far the paint has run down: a wavy edge with round drops
-    float u=p.x/.215+.5,id=floor(u),h=hash(vec2(id,7.)),x=(u-id-.5)*.215,far=smoothstep(.5,.66,abs(id*.215));
+    p.x=clamp(p.x,-.89,.89);float u=p.x/.215+.5,id=floor(u),h=hash(vec2(id,7.)),x=(u-id-.5)*.215,far=smoothstep(.5,.66,abs(id*.215));
     float L=.8-(.05+.1*h)-far*(.14+.38*h);float d=abs(x)-.066-.014*smoothstep(.1,.0,p.y-L);d=p.y<L?length(vec2(x,p.y-L))-.08:d;return smin(d,.85-p.y,.09);}
   float shapeD(vec3 q,float d){vec3 p=q-vec3(0.,.16,0.);float ax=abs(q.x);
     float puff=.13*(1.-min(p.x*p.x/.9,1.))*(1.-min(p.y*p.y/.66,1.));
@@ -1214,13 +1214,13 @@ body:{name:'canvas on an easel',top:{move:[0,-.03,-.02],size:.94},sides:{move:[0
       vec3 c=mix(vec3(.34,.16,.07),vec3(.9,.62,.36),dif)*(.84+.28*g);float k=hash(floor(q.xz*9.));
       float s=smoothstep(.5,.3,length(fract(q.xz*9.+q.y*2.)-.5)*2.)*step(.78,k)*step(.4,n.y);return mix(c,k>.9?vec3(.95,.32,.3):vec3(.16,.5,.9),s);}
     float a=smoothstep(.02,.004,arbP);if(a<.01)return col;
-    float h=floor(q.x/.215+.5);h=mod(h*2.+20.,5.);
+    float h=floor(clamp(q.x,-.89,.89)/.215+.5);h=mod(h*2.+20.,5.);
     vec3 t=h<.5?vec3(.98,.3,.3):h<1.5?vec3(1.,.74,.1):h<2.5?vec3(.1,.68,.62):h<3.5?vec3(.2,.42,.95):vec3(.93,.36,.66);
     GLOSS=mix(GLOSS,1.5,a);return mix(col,t*mix(.5,1.08,dif),a);}`},
 colour:{name:"canvas filling with paint",glow:"1.,.95,.88",code:`vec2 v=vec2(q.x+.6*q.z*step(.75,abs(q.x)),q.y);
     float we=sin(v.x*130.)*sin(v.y*130.),th=.5*noise(vec2(v.x*9.,v.y*130.))+.5*noise(vec2(v.x*130.,v.y*9.));
     vec3 c=mix(vec3(.66,.58,.54),vec3(1.,.975,.93),dif)*(.93+.03*we+.08*th);GLOSS=.25;
-    if(q.z<-.1)return c;
+    float keep=max(smoothstep(-.32,-.12,q.z),smoothstep(.8,.92,abs(q.x)));if(keep<.01)return c;vec3 bare=c;   // paint wraps round the sides, the back stays bare
     // splashes that open one after the other as the pet learns
     for(int i=0;i<7;i++){float k=float(i);
       vec4 s=i==0?vec4(-.74,-.36,.27,0.):i==1?vec4(.76,-.3,.25,1.):i==2?vec4(.72,.56,.2,2.):i==3?vec4(-.76,.5,.22,3.):i==4?vec4(.16,-.5,.17,4.):i==5?vec4(-.25,-.56,.13,1.):vec4(.5,-.62,.15,0.);
@@ -1231,7 +1231,7 @@ colour:{name:"canvas filling with paint",glow:"1.,.95,.88",code:`vec2 v=vec2(q.x
       for(int j=0;j<3;j++){float b=k*2.1+float(j)*2.3;d=smin(d,length(p-R*(1.25+.16*sin(b*3.))*vec2(cos(b),sin(b)))-.15*R*(1.+.45*sin(b*5.)),.05);}              // small drops
       if(d<.02){vec3 t=s.w<.5?vec3(.99,.36,.33):s.w<1.5?vec3(.18,.5,.97):s.w<2.5?vec3(1.,.77,.14):s.w<3.5?vec3(.1,.72,.62):vec3(.72,.36,.9);
         float m=smoothstep(.008,-.008,d);t*=mix(.55,1.06,dif)*(1.-.16*smoothstep(-.03,.0,d));GLOSS=mix(GLOSS,1.1,m);c=mix(c*(1.-.2*smoothstep(.02,.0,d)),t,m);}}
-    return c;`},
+    return mix(bare,c,keep);`},
 skin:{name:"thick brush strokes",limbs:1,code:`
     vec3 arkK;
     // height of the paint at a point; also leaves the paint colour in arkK
