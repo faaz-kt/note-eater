@@ -98,8 +98,8 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <p>Poke it, pull it, or drag beside it to turn it.</p><p id="fps"></p></div>
 <details id="codes"><summary>See the code</summary><p>This is the real formula for each part. It runs on your graphics chip, many times a second.</p><div id="code"></div></details></div></dialog>
 <script src="parts.js?v=87d482e0"></script>
-<script src="lines.js?v=3bf05f04"></script>
-<script src="blob.js?v=1c47d57e"></script>
+<script src="lines.js?v=7e83b4d3"></script>
+<script src="blob.js?v=6f08d43f"></script>
 <script src="photos.js?v=8b84c8af"></script>
 <script>
 {
@@ -175,7 +175,8 @@ async function settle(){if(box.open||document.hidden)return;const b=over||neares
   try{if(!await S.show(b.x)||alive!==b)return}catch(e){console.error(e);if(alive===b){rest();note(b,'Tap for 3D')}return}
   S.grow(b.g/100);S.turn(0);S.release();S.at(0);S.play(true,22);
   requestAnimationFrame(()=>requestAnimationFrame(()=>{if(alive!==b)return;cv.style.visibility='';b.classList.add('on');note(b,'Live 3D')}));}
-addEventListener('scroll',()=>{if(box.open)return;scrolled=performance.now();S?.play(false);wake()},{passive:true});   // nothing is drawn while the page movesaddEventListener('resize',wake);document.addEventListener('visibilitychange',wake);
+addEventListener('scroll',()=>{if(box.open)return;scrolled=performance.now();S?.play(false);wake()},{passive:true});   // nothing is drawn while the page moves
+addEventListener('resize',wake);document.addEventListener('visibilitychange',wake);   // look again after the phone is rotated or the tab is opened
 // with a mouse, any picture you point at comes alive
 for(const b of document.querySelectorAll('.ph')){b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){over=b;wake()}});b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&over===b){over=null}})}
 // turning a pet in place must not open it

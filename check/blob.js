@@ -301,7 +301,9 @@ function frame(ms){if(!running)return;requestAnimationFrame(frame);
 if(gl){const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
 const api={ok:!!gl,get x(){return[...X]},random,choose,
   // resolves true when the pet is ready to draw, or false if another one was asked for meanwhile
-  async show(x){const k=x.join();want=k;const n=await begin(x).ready;if(want!==k)return false;P=n;X=[...x];dirty=true;sq.v+=1.6;fine=0;slow=-6;return true},grow(v){g=v;dirty=true},melt(v){m=v;dirty=true},turn(a){yaw.x=yaw.to=a;turned=now+1e6;dirty=true},at(t){now=t;dirty=true},release(){turned=now-9},
+  async show(x){const k=x.join();want=k;const n=await begin(x).ready;if(want!==k)return false;P=n;X=[...x];dirty=true;sq.v+=1.6;fine=0;slow=-6;return true},grow(v){g=v;dirty=true},melt(v){m=v;dirty=true},turn(a){yaw.x=yaw.to=a;turned=now+1e6;dirty=true},release(){turned=now-9},
+  // sets the clock. The timers that count on it move along, or the next pet would keep its eyes shut and stand still until the clock caught up
+  at(t){turned+=t-now;blinkAt+=t-now;now=lidsTill=t;dirty=true},
   playful:false,wish,
   play(on,every=14){gap=every;if(on===running)return;running=on;dirty=true;if(on){since=performance.now();frames=0;requestAnimationFrame(frame)}},
 took:()=>P?.took,slow:()=>weak||scale<.42,prepare(x){if(par)begin(x).ready.catch(()=>{})},move(v){moveAnyway=v;dirty=true},sharp(v){shot=v;dirty=true},
