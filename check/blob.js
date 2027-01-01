@@ -260,17 +260,17 @@ cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();look[0]
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{drag=null;turned=now});
 cv.addEventListener('pointerleave',()=>{look[0]=look[1]=0});
 cv.addEventListener('keydown',e=>{const k={ArrowLeft:.4,ArrowRight:-.4}[e.key];if(k){e.preventDefault();yaw.to=lim(yaw.to+k);turned=now;dirty=true}});
-let V=null,weak=false,rises=0,shot=false,now=0,last=0,scale=.7,fancy=0,slow=0,fine=0,blinkAt=2,frames=0,since=0;const eye=[0,0];
+let moveAnyway=false,gap=14,V=null,weak=false,rises=0,shot=false,now=0,last=0,scale=.7,fancy=0,slow=0,fine=0,blinkAt=2,frames=0,since=0;const eye=[0,0];
 function frame(ms){if(!running)return;requestAnimationFrame(frame);
-  if(ms-last<(weak&&!drag?90:14))return;const real=(ms-last)/1000||0,dt=Math.min(.033,real);last=ms;if(document.hidden||!P)return;
-  const calm=still.matches;if(calm&&!dirty&&!drag)return;dirty=false;if(!calm)now+=dt;
-  if(!drag&&now-turned>2.5)yaw.to*=.97;
+  if(ms-last<(weak&&!drag?90:gap))return;const real=(ms-last)/1000||0,dt=Math.min(.033,real);last=ms;if(document.hidden||!P)return;
+  const calm=still.matches&&!moveAnyway;if(calm&&!dirty&&!drag)return;dirty=false;if(!calm)now+=dt;
+  if(!drag&&now-turned>1.2)yaw.to+=(.62*Math.sin(now*.8)-yaw.to)*Math.min(1,dt*1.6);   // turns gently from side to side by itself
   const before=yaw.x;if(calm)yaw.x=yaw.to;else for(let i=0;i<2;i++){sq.step(dt/2);yaw.step(dt/2);sway.v+=(yaw.x-before)*3;sway.step(dt/2)}
   for(const i of[0,1])eye[i]+=(look[i]-eye[i])*Math.min(1,dt*8);
   if(now>blinkAt+.18)blinkAt=now+2+Math.random()*3;
   const bl=now>blinkAt?Math.sin((now-blinkAt)/.18*Math.PI):0;
   // drop the sharpness if the device cannot keep up; raise it, then add finer light, when it can
-  if(!calm&&!weak&&real<.5){if(real>.026){slow++;fine=0}else{fine++;slow=Math.max(0,slow-.5)}
+  if(!calm&&!weak&&real<.5){if(real>Math.max(.026,gap/1000+.014)){slow++;fine=0}else{fine++;slow=Math.max(0,slow-.5)}
     if(slow>8){slow=0;if(fancy)fancy=0;else if(scale>.34)scale*=.8;else if(!weak){weak=true;scale=.5}rises++}
     if(fine>150*(1+rises)){fine=0;if(scale<1)scale=Math.min(1,scale*1.2);else fancy=1}}
   const full=calm||shot,dpr=Math.min(devicePixelRatio||1,full?2:1.5)*(full?1:scale);size(Math.max(8,Math.round(cv.clientWidth*dpr)),Math.max(8,Math.round(cv.clientHeight*dpr)));
@@ -280,9 +280,9 @@ function frame(ms){if(!running)return;requestAnimationFrame(frame);
 if(gl){const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
 const api={ok:!!gl,get x(){return[...X]},random,choose,
   // resolves true when the pet is ready to draw, or false if another one was asked for meanwhile
-  async show(x){const k=x.join();want=k;const n=await begin(x).ready;if(want!==k)return false;P=n;X=[...x];dirty=true;sq.v+=1.6;fine=0;slow=-6;return true},grow(v){g=v;dirty=true},melt(v){m=v;dirty=true},turn(a){yaw.x=yaw.to=a;turned=now+1e6;dirty=true},at(t){now=t;dirty=true},release(){turned=now},
-  play(on){if(on===running)return;running=on;dirty=true;if(on){since=performance.now();frames=0;requestAnimationFrame(frame)}},
-took:()=>P?.took,sharp(v){shot=v;dirty=true},
+  async show(x){const k=x.join();want=k;const n=await begin(x).ready;if(want!==k)return false;P=n;X=[...x];dirty=true;sq.v+=1.6;fine=0;slow=-6;return true},grow(v){g=v;dirty=true},melt(v){m=v;dirty=true},turn(a){yaw.x=yaw.to=a;turned=now+1e6;dirty=true},at(t){now=t;dirty=true},release(){turned=now-9},
+  play(on,every=14){gap=every;if(on===running)return;running=on;dirty=true;if(on){since=performance.now();frames=0;requestAnimationFrame(frame)}},
+took:()=>P?.took,slow:()=>weak||scale<.42,prepare(x){if(par)begin(x).ready.catch(()=>{})},move(v){moveAnyway=v;dirty=true},sharp(v){shot=v;dirty=true},
   // milliseconds for one picture, for measuring
   cost(n=4,f=0){const px=new Uint8Array(4),t=performance.now();for(let i=0;i<n;i++){paint({...V,time:i,fancy:f});gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}return(performance.now()-t)/n}};
 return api}

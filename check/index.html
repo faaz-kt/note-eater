@@ -35,7 +35,7 @@ header p{max-width:60ch}header label{font-weight:600}
 #jump{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px;scrollbar-width:none;flex:1 1 100%}
 #jump a{flex:none;color:inherit;text-decoration:none;background:var(--btn);border-radius:14px;padding:9px 13px;min-height:44px;display:grid;place-items:center}
 </style>
-<header class="in"><div><h1>Note Eater Blob Catalog</h1><p>Every subject turns the same little blob into a different pet. Each one is a formula drawn live by code, and the small pictures are snapshots of it. Tap any pet to turn it, grow it, mix it or read its code. Mark good, okay or bad, and skip anything you like. Comments are optional: type, or drop text on a card.<span id="micnote" hidden> You can also tap the mic and talk.</span></p></div>
+<header class="in"><div><h1>Note Eater Blob Catalog</h1><p>Every subject turns the same little blob into a different pet. Each one is a formula drawn live by code, and the small pictures are snapshots of it. The one in front of you is live: drag it sideways to turn it, or tap any pet to grow it, mix it or read its code. Mark good, okay or bad, and skip anything you like. Comments are optional: type, or drop text on a card.<span id="micnote" hidden> You can also tap the mic and talk.</span></p></div>
 <label for="who">Your name<input id="who" maxlength="60" autocomplete="name" placeholder="So we know whose opinion it is"></label></header>
 <div id="bar"><div class="in"><p id="count" aria-live="polite">&nbsp;</p><button class="go" id="play">Mix in 3D</button><button class="go" id="send" hidden>Send</button><nav id="jump" aria-label="Subjects"></nav></div></div>
 <style>
@@ -46,6 +46,8 @@ section{padding:26px 0 14px;content-visibility:auto;contain-intrinsic-size:auto 
 .it{display:flex;flex-direction:column;gap:6px}
 .ph{display:block;width:100%;min-height:0;padding:0;border-radius:18px;background:var(--pic);aspect-ratio:400/420;overflow:hidden;position:relative}
 .ph i{position:absolute;inset:0;background-repeat:no-repeat}
+.ph canvas{position:absolute;inset:0;height:100%;touch-action:pan-y}.ph.on i{visibility:hidden}
+.tag{position:absolute;left:8px;top:8px;font-size:13px;line-height:1;padding:6px 9px;border-radius:10px;background:var(--ink);color:var(--bg);pointer-events:none}
 .three{display:grid;align-content:space-between;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto;gap:6px}
 .three .ph:nth-child(1){grid-column:1/4;grid-row:1/3}
 .three figure{margin:0;display:contents}
@@ -87,13 +89,13 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <div id="spot"><canvas id="c" tabindex="0" role="img" aria-label="The blob in 3D. Left and right arrow keys turn it."></canvas></div>
 <div id="tools"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><p id="now" aria-live="polite"></p><button id="close">Close</button></div>
 <label for="grow">Growth <span id="gv">100%</span><input id="grow" type="range" min="0" max="100" value="100"></label>
-<div class="row"><button class="go" data-n="2">Mix 2 subjects</button><button class="go" data-n="3">Mix 3</button><button id="watch">Watch it grow</button></div>
+<div class="row"><button class="go" data-n="2">Mix 2 subjects</button><button class="go" data-n="3">Mix 3</button><button id="watch">Watch it grow</button><button id="motion" hidden>Let it move</button></div>
 <details><summary>Change parts yourself</summary><div id="parts"></div></details>
 <p id="fps">Drag to turn it. Poke it too.</p></div>
 <details id="codes"><summary>See the code</summary><p>This is the real formula for each part. It runs on your graphics chip, many times a second.</p><div id="code"></div></details></div></dialog>
-<script src="parts.js"></script>
-<script src="blob.js"></script>
-<script src="photos.js"></script>
+<script src="parts.js?v=4"></script>
+<script src="blob.js?v=4"></script>
+<script src="photos.js?v=4"></script>
 <script>
 {
 // ---- change the round name when a new review starts ----
@@ -103,8 +105,9 @@ const KEY='blob-check-'+ROUND;let A={},who='';try{const s=JSON.parse(localStorag
 const keep=()=>{try{localStorage.setItem(KEY,JSON.stringify({A,who}))}catch{}};
 const names={},cards={},mics={},live={};
 const MIC='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+let dragged=false;
 // ---- cards ----
-function photo(sheet,n,label,open){const s=SHEETS[sheet],i=el('i'),b=el('button',{className:'ph',onclick:open},i);b.setAttribute('aria-label',label+', open in 3D');
+function photo(sheet,n,label,x,g){const open=()=>{if(dragged){dragged=false;return}open3d(x,g)};const s=SHEETS[sheet],i=el('i'),b=el('button',{className:'ph',onclick:open},i);b.setAttribute('aria-label',label+', open in 3D');b.x=x;b.g=g;
   i.style.cssText=`background-image:url(${s.file});background-size:${s.cols*100}% ${s.rows*100}%;background-position:${s.cols>1?(n%s.cols)/(s.cols-1)*100:0}% ${s.rows>1?Math.floor(n/s.cols)/(s.rows-1)*100:0}%`;return b}
 function field(id,fid,hint,label){
   const note=el('textarea',{id:fid,placeholder:hint,rows:1,maxLength:2000,oninput:e=>edit(id,{note:e.target.value})});note.setAttribute('aria-label',label);
@@ -123,30 +126,52 @@ function card(id,title,line,pic){names[id]=title;
   const[box,note]=field(id,'n-'+id,'Comment','Comment on '+title),c=el('div',{className:'it'},pic,el('h3',{textContent:line[0]}),el('p',{textContent:line[1]}),mk,box);cards[id]={mk,note};droppable(c,id);return c}
 const cap=t=>t[0].toUpperCase()+t.slice(1),whole=k=>SLOTS.map(s=>k in PARTS[s]?k:'none');
 const SUBS=Object.keys(SUBJECTS).filter(k=>k!=='none').sort((a,b)=>SUBJECTS[a].localeCompare(SUBJECTS[b]));
-for(const k of SUBS){const N=SUBJECTS[k],strip=el('div',{className:'three'},...[[2,100,'final form'],[0,25,'start'],[1,65,'middle']].map(([j,g,t])=>photo(k,j,N+', '+t,()=>open3d(whole(k),g))));
+for(const k of SUBS){const N=SUBJECTS[k],strip=el('div',{className:'three'},...[[2,100,'final form'],[0,25,'start'],[1,65,'middle']].map(([j,g,t])=>photo(k,j,N+', '+t,whole(k),g)));
   const grid=el('div',{className:'grid'});
   for(const s of SLOTS.slice(1)){const p=PARTS[s][k];if(!p||!p.name)continue;const id=s+'-'+k,x=SLOTS.map(t=>t===s?k:t==='colour'?(k in PARTS.colour?k:'biology'):'none');
-    grid.append(card(id,N+', '+p.name,[cap(p.name),LABEL[SLOTS.indexOf(s)]+(KEPT.includes(id)?'. You liked this one':'')],photo(k,3+SHOTS[k].indexOf(id),N+', '+p.name,()=>open3d(x,100))))}
+    grid.append(card(id,N+', '+p.name,[cap(p.name),LABEL[SLOTS.indexOf(s)]+(KEPT.includes(id)?'. You liked this one':'')],photo(k,3+SHOTS[k].indexOf(id),N+', '+p.name,x,100)))}
   $('list').append(el('section',{id:k},el('h2',{textContent:N}),el('div',{className:'sub'},card('pet-'+k,N+', the whole pet',['The whole pet'+(PARTS.body[k]?': '+PARTS.body[k].name:''),'Final form, with its start and middle beside it'],strip),grid)));
   $('jump').append(el('a',{href:'#'+k,textContent:N}))}
-{const grid=el('div',{className:'grid'});MIXES.forEach((m,i)=>{const t=m.who.map(k=>SUBJECTS[k]).join(' + ');grid.append(card('mix-'+m.who.join('-'),'Mix: '+t,[m.name||t,m.name?t:'Mix'],photo('mixes',i,t,()=>open3d(m.x,100))))});
+{const grid=el('div',{className:'grid'});MIXES.forEach((m,i)=>{const t=m.who.map(k=>SUBJECTS[k]).join(' + ');grid.append(card('mix-'+m.who.join('-'),'Mix: '+t,[m.name||t,m.name?t:'Mix'],photo('mixes',i,t,m.x,100)))});
   $('list').append(el('section',{id:'mixes'},el('h2',{textContent:'Mixed pets'}),el('p',{textContent:'The biggest subject is named first. It decides the body shape and colour.',style:'margin:4px 0 12px'}),grid));$('jump').prepend(el('a',{href:'#mixes',textContent:'Mixed pets'}))}
 $('gbox').append(field('general','general','Optional','Anything else')[0]);droppable($('all'),'general');
 // ---- 3D view ----
 let timer3=0,S=null;const box=$('box'),cv=$('c'),sel=SLOTS.map((s,i)=>{const e=el('select',{id:'p-'+s,onchange:()=>show(sel.map(e=>e.value))});for(const[k,v]of Object.entries(PARTS[s]))e.add(new Option(v.name?SUBJECTS[k]+': '+v.name:'Nothing',k));$('parts').append(el('label',{htmlFor:e.id},LABEL[i],e));return e});
-function stage(){if(!S){S=blobStage(cv);S.onspeed=t=>$('fps').textContent=t;window.blob=S}return S.ok}
+function stage(){if(!S){S=blobStage(cv);S.onspeed=t=>{$('fps').textContent=t;if(alive&&S.slow()){const b=alive;rest();note(b,'Tap for 3D')}};window.blob=S}return S.ok}
 function show(x){sel.forEach((e,i)=>e.value=x[i]);const c={};x.forEach(k=>{if(k!=='none')c[k]=(c[k]||0)+1});$('now').textContent=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k])=>SUBJECTS[k]).join(' + ');
   const title=$('now').textContent;$('now').textContent='Getting '+title+' ready';const wait=S.show(x);
-  wait.then(ok=>{if(ok){$('now').textContent=title;cv.style.visibility=''}},e=>{$('now').textContent='This one could not be drawn on this device.';console.error(e)});
+  wait.then(ok=>{if(ok){$('now').textContent=title;cv.style.visibility=''}},e=>{$('now').textContent='This one could not be drawn on this device.';$('fps').textContent='Please send me this: '+String(e.message||e).slice(0,160);console.error(e)});
   $('code').replaceChildren(...SLOTS.flatMap((s,i)=>{const p=PARTS[s][x[i]];return p?.code?[el('h3',{textContent:LABEL[i]+': '+p.name}),el('pre',{textContent:p.code.trim(),tabIndex:0})]:[]}))}
 function grow(v){$('grow').value=v;$('gv').textContent=Math.round(v)+'%';S.grow(v/100)}
 function open3d(x,g){if(!stage()){$('now').textContent='This browser cannot draw 3D.';box.showModal();return}
-  clearInterval(timer3);cv.style.visibility='hidden';if(!box.open)box.showModal();show(x);S.turn(0);S.release();S.at(0);grow(g);S.play(true)}
+  rest();clearInterval(timer3);cv.style.visibility='hidden';cv.tabIndex=0;$('spot').append(cv);if(!box.open)box.showModal();show(x);S.turn(0);S.release();S.at(0);grow(g);S.play(true)}
 $('grow').oninput=e=>{clearInterval(timer3);grow(+e.target.value)};
 $('watch').onclick=()=>{clearInterval(timer3);let v=0;grow(0);timer3=setInterval(()=>{v+=.7;grow(Math.min(100,v));if(v>=100)clearInterval(timer3)},50)};
 for(const b of document.querySelectorAll('[data-n]'))b.onclick=()=>{show(S.random(+b.dataset.n));clearInterval(timer3);grow(100)};
 $('play').onclick=()=>{if(stage())open3d(S.random(2),100)};
-$('close').onclick=()=>box.close();box.onclose=()=>{clearInterval(timer3);S?.play(false)};
+$('close').onclick=()=>box.close();box.onclose=()=>{clearInterval(timer3);S?.play(false);wake()};
+// ---- the pet in front of you is alive; the others wait as still pictures. Only one is ever drawn at a time ----
+let scrolled=0,alive=null,nap=0,over=null,still=matchMedia('(prefers-reduced-motion:reduce)').matches;const tag=el('span',{className:'tag'}),note=(b,t)=>{tag.textContent=t;b.append(tag)};
+const secs=[...document.querySelectorAll('#list section')].map(s=>({s,big:[...s.querySelectorAll(s.id==='mixes'?'.ph':'.three .ph:first-child')]}));
+function rest(){clearTimeout(nap);if(alive){alive.classList.remove('on');alive=null}tag.remove();if(!box.open)S?.play(false)}
+function wake(){clearTimeout(nap);nap=setTimeout(settle,240)}
+function nearest(){const mid=innerHeight*.52;let best=null,far=innerHeight*.5;
+  for(const{s,big}of secs){const r=s.getBoundingClientRect();if(r.bottom<0||r.top>innerHeight)continue;
+    for(const b of big){const q=b.getBoundingClientRect(),d=Math.abs((q.top+q.bottom)/2-mid)+Math.abs((q.left+q.right)/2-innerWidth/2)*.1;if(d<far){far=d;best=b}}}return best}
+async function settle(){if(box.open||document.hidden)return;const b=over||nearest();if(performance.now()-scrolled<200){wake();return}if(b===alive){if(b?.classList.contains('on'))S.play(true,22);return}rest();if(!b)return;
+  if(still||!stage()||S.slow()){note(b,'Tap for 3D');return}
+  alive=b;note(b,'Loading 3D');cv.style.visibility='hidden';cv.tabIndex=-1;b.append(cv);
+  try{if(!await S.show(b.x)||alive!==b)return}catch(e){console.error(e);if(alive===b){rest();note(b,'Tap for 3D')}return}
+  S.grow(b.g/100);S.turn(0);S.release();S.at(0);S.play(true,22);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>{if(alive!==b)return;cv.style.visibility='';b.classList.add('on');note(b,'Live 3D')}));
+  const i=secs.findIndex(o=>o.big.includes(b)),next=secs[i+1]?.big[0];if(next)setTimeout(()=>{if(alive===b&&performance.now()-scrolled>1500)S.prepare(next.x)},1600)}
+addEventListener('scroll',()=>{if(box.open)return;scrolled=performance.now();S?.play(false);wake()},{passive:true});   // nothing is drawn while the page movesaddEventListener('resize',wake);document.addEventListener('visibilitychange',wake);
+// with a mouse, any picture you point at comes alive
+for(const b of document.querySelectorAll('.ph')){b.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){over=b;wake()}});b.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'&&over===b){over=null}})}
+// turning a pet in place must not open it
+let from=0;cv.addEventListener('pointerdown',e=>{from=e.clientX;dragged=false});cv.addEventListener('pointerup',e=>{dragged=!box.open&&Math.abs(e.clientX-from)>8;if(dragged)setTimeout(()=>dragged=false,60)});
+if(still){$('motion').hidden=false;$('motion').onclick=()=>{still=false;stage();S.move(true);$('motion').hidden=true}}
+wake();
 // ---- answers ----
 function showCard(id){const a=A[id]||{},n=noteBox(id);if(document.activeElement!==n)n.value=a.note||'';if(id!=='general')for(const b of cards[id].mk.children)b.setAttribute('aria-pressed',b.dataset.m===a.mark)}
 const showAll=()=>{for(const id of[...Object.keys(names),'general'])showCard(id);count()};
