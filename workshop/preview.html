@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Note Eater Blob Mixer</title>
+<meta name="claude:search" content="A 3D jelly blob character whose look is put together from six swappable parts: body shape, colour, skin, top, sides and floating things, each taken from a different school or university subject. The viewer picks parts or shuffles a random mix, slides growth from 0 to 100 percent, changes how softly parts melt into the body, and drags to turn it. Pink page, rounded lettering. Also a character creator or creature customiser.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffa9b8,#3b0f22);--ink:light-dark(#3b0f22,#ffdbe2);--btn:light-dark(#ffd3da,#5e1d38)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 Fredoka,system-ui,sans-serif;overflow-x:clip}
+h1{font-size:32px;line-height:1.05;font-weight:600;margin:0}p{margin:0}
+button,select{font:inherit;color:var(--ink);background:var(--btn);border:0;border-radius:22px;min-height:44px;padding:0 15px;cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+main{max-width:1180px;margin:0 auto;padding:16px;display:grid;gap:12px 28px}
+@media(min-width:860px){main{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center;min-height:100vh}}
+</style>
+</head>
+<body>
+<main>
+<style>
+#stage{position:relative}
+canvas{display:block;width:100%;height:min(52vh,520px);touch-action:pan-y;cursor:grab}
+canvas:active{cursor:grabbing}
+@media(min-width:860px){canvas{height:min(78vh,720px)}}
+#name{text-align:center;font-weight:600;font-size:18px}
+#fps{text-align:center;font-size:14px}
+</style>
+<section id="stage">
+<canvas id="c" tabindex="0" role="img" aria-label="A jelly blob with big eyes and a smirk. Left and right arrow keys turn it."></canvas>
+<p id="name" aria-live="polite"></p>
+<p id="fps">Measuring speed</p>
+</section>
+<style>
+#panel{display:grid;gap:14px}
+#parts{display:grid;gap:8px}
+#parts label{display:grid;grid-template-columns:78px minmax(0,1fr);align-items:center;gap:10px;font-weight:600}
+select{width:100%;border-radius:14px}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+.go{background:#ffe45c;color:#3b0f22;font-weight:600}
+.sl{display:block;font-weight:600}.sl span{font-weight:400}
+input{display:block;width:100%;height:44px;margin:0;accent-color:var(--ink)}
+</style>
+<section id="panel">
+<div><h1>Note Eater Blob Mixer</h1><p>A test page for the look. Drag the blob to turn it.</p></div>
+<div class="row" role="group" aria-label="Random mix"><button class="go" id="m1">1 subject</button><button class="go" id="m2">Mix 2</button><button class="go" id="m3">Mix 3</button></div>
+<div id="parts"></div>
+<label class="sl" for="grow">Growth <span id="gv"></span><input id="grow" type="range" min="0" max="100" value="100"></label>
+<label class="sl" for="melt">How softly parts melt in <span id="mv"></span><input id="melt" type="range" min="0" max="100" value="45"></label>
+</section>
+</main>
+<script src="catalogue.js"></script>
+<script src="parts/biology.js"></script>
+<script src="parts/zoology.js"></script>
+<script src="parts/ocean.js"></script>
+<script src="parts/volcano.js"></script>
+<script src="parts/weather.js"></script>
+<script src="parts/geography.js"></script>
+<script src="parts/space.js"></script>
+<script src="parts/cosmology.js"></script>
+<script src="parts/physics.js"></script>
+<script src="parts/chemistry.js"></script>
+<script src="parts/engineering.js"></script>
+<script src="parts/psychology.js"></script>
+<script src="parts/society.js"></script>
+<script src="parts/history.js"></script>
+<script src="parts/languages.js"></script>
+<script src="parts/literature.js"></script>
+<script src="parts/art.js"></script>
+<script src="engine.js"></script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
