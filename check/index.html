@@ -46,7 +46,6 @@ section{padding:26px 0 14px;content-visibility:auto;contain-intrinsic-size:auto 
 .it{display:flex;flex-direction:column;gap:6px}
 .ph{display:block;width:100%;min-height:0;padding:0;border-radius:18px;background:var(--pic);aspect-ratio:400/420;overflow:hidden;position:relative}
 .ph i{position:absolute;inset:0;background-repeat:no-repeat}
-.ph canvas{position:absolute;inset:0;height:100%;pointer-events:none}.ph.on i{visibility:hidden}
 .three{display:grid;align-content:space-between;grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:auto auto;gap:6px}
 .three .ph:nth-child(1){grid-column:1/4;grid-row:1/3}
 .three figure{margin:0;display:contents}
@@ -91,7 +90,7 @@ summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:
 <div class="row"><button class="go" data-n="2">Mix 2 subjects</button><button class="go" data-n="3">Mix 3</button><button id="watch">Watch it grow</button></div>
 <details><summary>Change parts yourself</summary><div id="parts"></div></details>
 <p id="fps">Drag to turn it. Poke it too.</p></div>
-<details id="codes"><summary>See the code</summary><p>This is the real formula for each part. It runs on your graphics chip about 30 to 60 times a second.</p><div id="code"></div></details></div></dialog>
+<details id="codes"><summary>See the code</summary><p>This is the real formula for each part. It runs on your graphics chip, many times a second.</p><div id="code"></div></details></div></dialog>
 <script src="parts.js"></script>
 <script src="blob.js"></script>
 <script src="photos.js"></script>
@@ -124,10 +123,10 @@ function card(id,title,line,pic){names[id]=title;
   const[box,note]=field(id,'n-'+id,'Comment','Comment on '+title),c=el('div',{className:'it'},pic,el('h3',{textContent:line[0]}),el('p',{textContent:line[1]}),mk,box);cards[id]={mk,note};droppable(c,id);return c}
 const cap=t=>t[0].toUpperCase()+t.slice(1),whole=k=>SLOTS.map(s=>k in PARTS[s]?k:'none');
 const SUBS=Object.keys(SUBJECTS).filter(k=>k!=='none').sort((a,b)=>SUBJECTS[a].localeCompare(SUBJECTS[b]));
-for(const k of SUBS){const n=PETS.indexOf(k)*3,N=SUBJECTS[k],strip=el('div',{className:'three'},...[[2,100,'final form'],[0,25,'start'],[1,65,'middle']].map(([j,g,t])=>photo('pets',n+j,N+', '+t,()=>open3d(whole(k),g))));
+for(const k of SUBS){const N=SUBJECTS[k],strip=el('div',{className:'three'},...[[2,100,'final form'],[0,25,'start'],[1,65,'middle']].map(([j,g,t])=>photo(k,j,N+', '+t,()=>open3d(whole(k),g))));
   const grid=el('div',{className:'grid'});
   for(const s of SLOTS.slice(1)){const p=PARTS[s][k];if(!p||!p.name)continue;const id=s+'-'+k,x=SLOTS.map(t=>t===s?k:t==='colour'?(k in PARTS.colour?k:'biology'):'none');
-    grid.append(card(id,N+', '+p.name,[cap(p.name),LABEL[SLOTS.indexOf(s)]+(KEPT.includes(id)?'. You liked this one':'')],photo('parts',SHOTS.indexOf(id),N+', '+p.name,()=>open3d(x,100))))}
+    grid.append(card(id,N+', '+p.name,[cap(p.name),LABEL[SLOTS.indexOf(s)]+(KEPT.includes(id)?'. You liked this one':'')],photo(k,3+SHOTS[k].indexOf(id),N+', '+p.name,()=>open3d(x,100))))}
   $('list').append(el('section',{id:k},el('h2',{textContent:N}),el('div',{className:'sub'},card('pet-'+k,N+', the whole pet',['The whole pet'+(PARTS.body[k]?': '+PARTS.body[k].name:''),'Final form, with its start and middle beside it'],strip),grid)));
   $('jump').append(el('a',{href:'#'+k,textContent:N}))}
 {const grid=el('div',{className:'grid'});MIXES.forEach((m,i)=>{const t=m.who.map(k=>SUBJECTS[k]).join(' + ');grid.append(card('mix-'+m.who.join('-'),'Mix: '+t,[m.name||t,m.name?t:'Mix'],photo('mixes',i,t,()=>open3d(m.x,100))))});
@@ -136,26 +135,18 @@ $('gbox').append(field('general','general','Optional','Anything else')[0]);dropp
 // ---- 3D view ----
 let timer3=0,S=null;const box=$('box'),cv=$('c'),sel=SLOTS.map((s,i)=>{const e=el('select',{id:'p-'+s,onchange:()=>show(sel.map(e=>e.value))});for(const[k,v]of Object.entries(PARTS[s]))e.add(new Option(v.name?SUBJECTS[k]+': '+v.name:'Nothing',k));$('parts').append(el('label',{htmlFor:e.id},LABEL[i],e));return e});
 function stage(){if(!S){S=blobStage(cv);S.onspeed=t=>$('fps').textContent=t;window.blob=S}return S.ok}
-function draw(x){try{S.show(x);return true}catch(e){console.error(e);return false}}
 function show(x){sel.forEach((e,i)=>e.value=x[i]);const c={};x.forEach(k=>{if(k!=='none')c[k]=(c[k]||0)+1});$('now').textContent=Object.entries(c).sort((a,b)=>b[1]-a[1]).map(([k])=>SUBJECTS[k]).join(' + ');
-  if(!draw(x))$('now').textContent='This one could not be drawn on this device.';
+  const title=$('now').textContent;$('now').textContent='Getting '+title+' ready';const wait=S.show(x);
+  wait.then(ok=>{if(ok){$('now').textContent=title;cv.style.visibility=''}},e=>{$('now').textContent='This one could not be drawn on this device.';console.error(e)});
   $('code').replaceChildren(...SLOTS.flatMap((s,i)=>{const p=PARTS[s][x[i]];return p?.code?[el('h3',{textContent:LABEL[i]+': '+p.name}),el('pre',{textContent:p.code.trim(),tabIndex:0})]:[]}))}
 function grow(v){$('grow').value=v;$('gv').textContent=Math.round(v)+'%';S.grow(v/100)}
 function open3d(x,g){if(!stage()){$('now').textContent='This browser cannot draw 3D.';box.showModal();return}
-  rest();clearInterval(timer3);$('spot').append(cv);if(!box.open)box.showModal();show(x);S.turn(0);S.release();S.at(0);grow(g);S.play(true)}
+  clearInterval(timer3);cv.style.visibility='hidden';if(!box.open)box.showModal();show(x);S.turn(0);S.release();S.at(0);grow(g);S.play(true)}
 $('grow').oninput=e=>{clearInterval(timer3);grow(+e.target.value)};
 $('watch').onclick=()=>{clearInterval(timer3);let v=0;grow(0);timer3=setInterval(()=>{v+=.7;grow(Math.min(100,v));if(v>=100)clearInterval(timer3)},50)};
 for(const b of document.querySelectorAll('[data-n]'))b.onclick=()=>{show(S.random(+b.dataset.n));clearInterval(timer3);grow(100)};
 $('play').onclick=()=>{if(stage())open3d(S.random(2),100)};
 $('close').onclick=()=>box.close();box.onclose=()=>{clearInterval(timer3);S?.play(false)};
-// ---- the pet you have scrolled to comes alive in place; the others wait as still frames ----
-let alive=null,nap=0;const heroes=[...document.querySelectorAll('.three .ph:first-child')],calmly=matchMedia('(prefers-reduced-motion:reduce)');
-function rest(){clearTimeout(nap);if(alive){alive.classList.remove('on');alive=null}S?.play(false)}
-function wake(){clearTimeout(nap);nap=setTimeout(()=>{if(box.open||calmly.matches)return;const mid=innerHeight/2;let best=null,far=innerHeight*.55;
-  for(const h of heroes){const r=h.getBoundingClientRect(),d=Math.abs((r.top+r.bottom)/2-mid);if(r.width&&d<far){far=d;best=h}}
-  if(best===alive)return;rest();if(!best||!stage())return;const k=best.closest('section').id;
-  best.append(cv);if(!draw(whole(k))){$('spot').append(cv);return}S.grow(1);S.turn(0);S.release();S.at(0);S.play(true);alive=best;requestAnimationFrame(()=>requestAnimationFrame(()=>alive===best&&best.classList.add('on')))},260)}
-const LIVE=false;if(LIVE){addEventListener('scroll',wake,{passive:true});addEventListener('resize',wake);wake()}
 // ---- answers ----
 function showCard(id){const a=A[id]||{},n=noteBox(id);if(document.activeElement!==n)n.value=a.note||'';if(id!=='general')for(const b of cards[id].mk.children)b.setAttribute('aria-pressed',b.dataset.m===a.mark)}
 const showAll=()=>{for(const id of[...Object.keys(names),'general'])showCard(id);count()};

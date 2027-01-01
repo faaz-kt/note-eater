@@ -1,10 +1,11 @@
-// Draws one blob from six parts (see parts.js) on a canvas. Only the chosen parts go into the formula,
-// so a bigger catalogue does not make it slower.
+// Draws one blob from six parts (see parts.js) on a canvas. Only the chosen parts go into the formula.
+// Three quick passes: (1) a tiny picture finds roughly where the pet is, (2) each pixel starts from there and walks the last bit,
+// (3) only pixels that hit the pet are coloured. Empty space costs almost nothing.
 function blobStage(cv){
-const gl=cv.getContext('webgl',{premultipliedAlpha:true,antialias:false,preserveDrawingBuffer:true,powerPreference:'high-performance'});
-const still=matchMedia('(prefers-reduced-motion:reduce)');
+const gl=cv.getContext('webgl2',{premultipliedAlpha:true,antialias:false,depth:false,stencil:false,powerPreference:'high-performance'});
+const still=matchMedia('(prefers-reduced-motion:reduce)'),par=gl&&gl.getExtension('KHR_parallel_shader_compile');
+const TILE=8,HEAD='#version 300 es\nprecision highp float;precision highp int;precision highp sampler2D;\nout vec4 O;\nuniform sampler2D tex;uniform int zero;\n';
 const BASE=`
-precision highp float;
 uniform vec2 res,lids,look;
 uniform float time,breath,tall,yaw,sway,melt,fancy;
 uniform float gB,gC,gS,gT,gL,gF;   // growth of body shape, colour, skin, top, sides, floating
@@ -70,23 +71,41 @@ float mapM(vec3 p,float moved){
 #endif
   return max(d,FLOOR-p.y)*.7;
 }
-bool nT,nS,nF;   // which parts are close to the spot being coloured
+`;
+const WALK=`
+uniform float tile;
+void main(){
+  float unit=max(2.14/res.y,1.86/res.x),cy=.47;
+  vec3 ro=vec3(0.,cy,5.);mat2 R=rot(yaw);ro.xz=R*ro.xz;float px=unit/2.6;
+  vec2 uv=(gl_FragCoord.xy*tile-.5*res)*unit;vec3 rd=normalize(vec3(uv,-2.6));rd.xz=R*rd.xz;
+  bool rough=tile>1.5;float t=2.6,wide=px*tile*.75;
+  if(!rough){vec4 s=texelFetch(tex,ivec2(gl_FragCoord.xy)/${TILE},0);if(s.a<.5){O=vec4(0.);return;}t=2.+6.*dot(s.rgb,vec3(1.,1./255.,1./65025.));}
+  vec3 oc=ro-vec3(0.,.3,0.);float bb=dot(oc,rd);if(dot(oc,oc)-bb*bb>5.4){O=vec4(0.);return;}
+  LB=-1.;LT=gT>.01&&HASTOP?-1.:50.;LS=gL>.01&&HASSIDES?-1.:50.;LF=gF>.06&&HASFLOAT?-1.:50.;
+  float d=1.,moved=0.,near=1e3,nt=t,back=0.;bool hit=false;int most=rough?44:56;
+  for(int i=zero;i<most;i++){d=mapM(ro+rd*t,moved);
+    if(rough){if(d<t*wide*1.15){hit=true;break;}moved=d*.92;t+=moved;}
+    else{if(d/t<near){near=d/t;nt=t;}moved=d;t+=d;if(d<px*t*.25){hit=true;break;}}
+    if(t>7.6)break;}
+  float cover=1.;
+  if(rough){if(!hit&&t>7.6){O=vec4(0.);return;}t-=t*wide;}
+  else if(!hit){cover=clamp(1.25-near/(px*.7),0.,1.);t=nt;if(cover<=.004){O=vec4(0.);return;}}
+  float k=clamp((t-2.)/6.,0.,.99999);vec3 e=fract(k*vec3(1.,255.,65025.));e-=e.yzz*vec3(1./255.,1./255.,0.);O=vec4(e,rough?1.:cover);
+}`;
+const PAINT=`bool nT,nS,nF;float NT,NS,NF;   // which parts are close to the spot being coloured
 float map(vec3 p){
   vec3 q=local(p);float b=bodyD(q),d=b;
 #ifdef TOP
-  if(nT)d=smin(d,topAt(q,b),TOPK*gT*melt);
+  if(nT){NT=topAt(q,b);d=smin(d,NT,TOPK*gT*melt);}
 #endif
 #ifdef SIDES
-  if(nS)d=smin(d,sideAt(q,b),SIDEK);
+  if(nS){NS=sideAt(q,b);d=smin(d,NS,SIDEK);}
 #endif
 #ifdef FLOATING
-  if(nF){DB=b;d=min(d,floatD(q));}
+  if(nF){DB=b;NF=floatD(q);d=min(d,NF);}
 #endif
   return max(d,FLOOR-p.y)*.7;
 }
-vec3 nor(vec3 p){vec2 e=vec2(.004,-.004);return normalize(e.xyy*map(p+e.xyy)+e.yyx*map(p+e.yyx)+e.yxy*map(p+e.yxy)+e.xxx*map(p+e.xxx));}
-float shadow(vec3 p,vec3 L){float r=1.,t=.07;for(int i=0;i<8;i++){float h=map(p+L*t)*1.43;r=min(r,7.*h/t);t+=clamp(h,.06,.3);if(r<.0||t>1.8)break;}return smoothstep(-.1,.9,r);}
-float nook(vec3 p,vec3 n){float a=0.,w=1.;for(int i=1;i<4;i++){float h=.09*float(i);a+=(h-map(p+n*h)*1.43)*w;w*=.6;}return clamp(1.-1.5*a,.35,1.);}
 vec3 face(vec3 col,vec2 p){
   vec3 dark=vec3(.07,.1,.16),ink=INK;
   for(int i=0;i<2;i++){float s=i==0?-1.:1.;
@@ -106,29 +125,31 @@ vec3 face(vec3 col,vec2 p){
 }
 void main(){
   float unit=max(2.14/res.y,1.86/res.x),cy=.47;
-  vec2 uv=(gl_FragCoord.xy-.5*res)*unit;
-  vec3 ro=vec3(0.,cy,5.),rd=normalize(vec3(uv,-2.6));
-  mat2 R=rot(yaw);ro.xz=R*ro.xz;rd.xz=R*rd.xz;
-  float px=unit/2.6,t=2.6,d=1.,near=1e3,nt=t,cover=0.;bool hit=false;
-  vec3 oc=ro-vec3(0.,.3,0.);float bb=dot(oc,rd),miss=dot(oc,oc)-bb*bb;
-  if(miss<5.){
-    LB=-1.;LT=gT>.01&&HASTOP?-1.:50.;LS=gL>.01&&HASSIDES?-1.:50.;LF=gF>.06&&HASFLOAT?-1.:50.;float moved=0.;
-    for(int i=0;i<80;i++){d=mapM(ro+rd*t,moved);moved=d;
-      if(d/t<near){near=d/t;nt=t;}
-      if(d<px*t*.25){hit=true;break;}
-      t+=d;if(t>7.6)break;}
-    cover=hit?1.:clamp(1.25-near/(px*.7),0.,1.);if(!hit&&cover>0.){t=nt;LB=LT=LS=LF=-1.;mapM(ro+rd*t,0.);if(!HASTOP||gT<=.01)LT=50.;if(!HASSIDES||gL<=.01)LS=50.;if(!HASFLOAT||gF<=.06)LF=50.;}
-  }
+  vec3 ro=vec3(0.,cy,5.);mat2 R=rot(yaw);ro.xz=R*ro.xz;float px=unit/2.6;
+  vec2 uv=(gl_FragCoord.xy-.5*res)*unit;vec3 rd=normalize(vec3(uv,-2.6));rd.xz=R*rd.xz;
+  vec4 s=texelFetch(tex,ivec2(gl_FragCoord.xy),0);float cover=s.a,t=2.+6.*dot(s.rgb,vec3(1.,1./255.,1./65025.));
   vec4 c=vec4(0.);
   vec2 w=uv*5./2.6+vec2(0.,cy);
   float sh=length((w-vec2(0.,FLOOR+.02))/(vec2(1.5,.2)*mix(1.,SHADOW,gB)));
   c.a=.3*smoothstep(1.,.35,sh);c.rgb=vec3(.2,.02,.1)*c.a;
   if(cover>0.){
-    nT=LT<.5;nS=LS<.45;nF=LF<.3;
-    vec3 p=ro+rd*t,n=nor(p),q=local(p),L=vec3(-.5,.8,.65);L.xz=R*L.xz;L=normalize(L);
+    vec3 p=ro+rd*t,n=vec3(0.),q=local(p),L=vec3(-.5,.8,.65);L.xz=R*L.xz;L=normalize(L);
+    nT=HASTOP&&gT>.01;nS=HASSIDES&&gL>.01;nF=HASFLOAT&&gF>.06;
+    float lit=1.,ao=1.,hole=0.,w8=1.,ts=.08,r0=1.;int last=fancy>.5?13:5;
+    for(int i=zero;i<last;i++){
+      vec3 at=p;float s8=0.;
+      if(i>0&&i<5){vec3 e=i==1?vec3(1.,-1.,-1.):i==2?vec3(-1.,-1.,1.):i==3?vec3(-1.,1.,-1.):vec3(1.);at+=e*.004;n=i==4?n:n;s8=1.;}
+      else if(i>4&&i<8)at+=n*.09*float(i-4);
+      else if(i>7)at+=n*.02+L*ts;
+      float d=map(at);
+      if(i==0){nT=nT&&NT<.3;nS=nS&&NS<.3;nF=nF&&NF<.25;}
+      else if(i<5){n+=(i==1?vec3(1.,-1.,-1.):i==2?vec3(-1.,-1.,1.):i==3?vec3(-1.,1.,-1.):vec3(1.))*d;if(i==4)n=normalize(n);}
+      else if(i<8){hole+=(.09*float(i-4)-d*1.43)*w8;w8*=.6;}
+      else{float h=d*1.43;r0=min(r0,7.*h/ts);ts+=clamp(h,.08,.36);}
+    }
+    if(fancy>.5){ao=clamp(1.-1.5*hole,.35,1.);lit=smoothstep(-.1,.9,r0);}else ao=mix(.8,1.,smoothstep(-1.05,-.3,p.y));
     RD=normalize(rd);
     float fr=pow(1.-max(dot(n,-rd),0.),2.5),dB=bodyD(q);DB=dB;
-    float lit=1.,ao=1.;if(fancy>.5){lit=shadow(p+n*.02,L);ao=nook(p,n);}else ao=mix(.8,1.,smoothstep(-1.05,-.3,p.y));
     float dif=(dot(n,L)*.5+.5)*mix(.62,1.,lit)*mix(.72,1.,ao);
     vec3 plain=mix(vec3(.0,.36,.42),vec3(.12,.79,.7),dif);
     float fillC=gC>.995?1.:smoothstep(-.3,.3,mix(-1.4,1.55,gC)-q.y+.1*sin(q.x*3.5+time*.9)+.06*sin(q.x*7.-time*1.3+q.z*3.));
@@ -179,10 +200,8 @@ void main(){
     col+=em;
     c=mix(c,vec4(clamp(col,0.,1.),1.),cover);
   }
-  gl_FragColor=c;
+  O=c;
 }`;
-
-// ---- building the formula from the chosen parts ----
 const part=(s,k)=>PARTS[s][k];
 const v3=(a,z)=>'vec3('+(a||z).map(n=>(+n).toFixed(4)).join()+')',v2=(a,z)=>'vec2('+(a||z).map(n=>(+n).toFixed(4)).join()+')',num=(n,z)=>(+(n??z)).toFixed(4);
 function source(x){const[by,c,sk,tp,sd,fl]=SLOTS.map((s,i)=>part(s,x[i])),d=n=>'\n#define '+n+'\n';
@@ -197,20 +216,29 @@ function source(x){const[by,c,sk,tp,sd,fl]=SLOTS.map((s,i)=>part(s,x[i])),d=n=>'
   if(sd.outside)t+=d('OUTSIDE');
   if(sd.code)t+=d('SIDES')+`#define SIDEK ${sd.k}\n#define SIDEFADE ${sd.fade}\n`+sd.code;else t+='\n#define SIDEK .0\nfloat sideD(vec3 q){return 9.;}\n';
   if(fl.code)t+=d('FLOATING')+fl.code;
-  return t+SHAPE}
-function shader(type,text){const s=gl.createShader(type);gl.shaderSource(s,text);gl.compileShader(s);
-  if(!gl.getShaderParameter(s,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(s));return s}
-const made=new Map();let P=null,U=null;
-function build(x){const key=x.join();
-  if(!made.has(key)){const p=gl.createProgram();gl.attachShader(p,shader(gl.VERTEX_SHADER,'attribute vec2 a;void main(){gl_Position=vec4(a,0.,1.);}'));
-    gl.attachShader(p,shader(gl.FRAGMENT_SHADER,source(x)));gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);
-    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(p));
-    made.set(key,{p,u:new Proxy({},{get:(o,n)=>n in o?o[n]:o[n]=gl.getUniformLocation(p,n)})})}
-  ({p:P,u:U}=made.get(key));gl.useProgram(P)}
+  return HEAD+t+SHAPE}
 
+// ---- preparing a pet: the browser does it in the background, and the page never waits ----
+const NAMES=['res','lids','look','time','breath','tall','yaw','sway','melt','fancy','gB','gC','gS','gT','gL','gF','tile','zero','tex'];
+const made=new Map();let P=null;
+function begin(x){const key=x.join();let m=made.get(key);if(m)return m;
+  const src=source(x),sh=(t,c)=>{const o=gl.createShader(t);gl.shaderSource(o,c);gl.compileShader(o);return o},vs=sh(gl.VERTEX_SHADER,'#version 300 es\nin vec2 a;void main(){gl_Position=vec4(a,0.,1.);}');
+  m={key,p:[WALK,PAINT].map(main=>{const p=gl.createProgram();p.f=sh(gl.FRAGMENT_SHADER,src+main);gl.attachShader(p,vs);gl.attachShader(p,p.f);gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);return p})};
+  m.ready=new Promise((ok,no)=>{const t0=performance.now(),look=()=>{if(par&&!m.p.every(p=>gl.getProgramParameter(p,par.COMPLETION_STATUS_KHR))){setTimeout(look,30);return}
+    for(const p of m.p)if(!gl.getProgramParameter(p,gl.LINK_STATUS)){made.delete(key);no(Error((gl.getShaderInfoLog(p.f)||gl.getProgramInfoLog(p)||'').slice(0,600)));return}
+    m.u=m.p.map(p=>Object.fromEntries(NAMES.map(n=>[n,gl.getUniformLocation(p,n)])));m.took=performance.now()-t0;ok(m)};setTimeout(look,par?20:0)});
+  made.set(key,m);if(made.size>24){const k=made.keys().next().value;if(made.get(k)!==P){made.get(k).p.forEach(p=>gl.deleteProgram(p));made.delete(k)}}
+  return m}
+// ---- the two hidden pictures: rough distances, then exact distances ----
+const pics=gl?[0,1].map(()=>{const t=gl.createTexture(),f=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,t);for(const[k,v]of[[gl.TEXTURE_MIN_FILTER,gl.NEAREST],[gl.TEXTURE_MAG_FILTER,gl.NEAREST],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);return{t,f}}):[];
+function size(W,H){if(cv.width===W&&cv.height===H&&pics.W===W)return;cv.width=W;cv.height=H;pics.W=W;
+  pics.forEach((o,i)=>{o.w=i?W:Math.ceil(W/TILE);o.h=i?H:Math.ceil(H/TILE);gl.bindTexture(gl.TEXTURE_2D,o.t);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,o.w,o.h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);gl.bindFramebuffer(gl.FRAMEBUFFER,o.f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,o.t,0)})}
+function paint(v){const pass=(n,to,w,h,from,tile)=>{const u=P.u[n];gl.useProgram(P.p[n]);gl.bindFramebuffer(gl.FRAMEBUFFER,to);gl.viewport(0,0,w,h);gl.bindTexture(gl.TEXTURE_2D,from);
+    gl.uniform1i(u.tex,0);gl.uniform1i(u.zero,0);gl.uniform1f(u.tile,tile);gl.uniform2f(u.res,cv.width,cv.height);for(const k in v)Array.isArray(v[k])?gl.uniform2f(u[k],...v[k]):gl.uniform1f(u[k],v[k]);gl.drawArrays(gl.TRIANGLES,0,3)};
+  pass(0,pics[0].f,pics[0].w,pics[0].h,null,TILE);pass(0,pics[1].f,pics[1].w,pics[1].h,pics[0].t,1);pass(1,null,cv.width,cv.height,pics[1].t,1)}
 
 // ---- what is being shown ----
-let X=null,g=1,m=.45,dirty=true,running=false;
+let want='',X=null,g=1,m=.45,dirty=true,running=false;
 const ss=(a,b,x)=>{x=Math.max(0,Math.min(1,(x-a)/(b-a)));return x*x*(3-2*x)};
 const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 // The first subject is the biggest: it always gives body shape and colour. Shares are 6, or 4 + 2, or 3 + 2 + 1.
@@ -232,30 +260,29 @@ cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();look[0]
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{drag=null;turned=now});
 cv.addEventListener('pointerleave',()=>{look[0]=look[1]=0});
 cv.addEventListener('keydown',e=>{const k={ArrowLeft:.4,ArrowRight:-.4}[e.key];if(k){e.preventDefault();yaw.to=lim(yaw.to+k);turned=now;dirty=true}});
-let now=0,last=0,scale=.5,fancy=0,slow=0,fine=0,blinkAt=2,frames=0,since=0;const eye=[0,0];
+let V=null,weak=false,rises=0,shot=false,now=0,last=0,scale=.7,fancy=0,slow=0,fine=0,blinkAt=2,frames=0,since=0;const eye=[0,0];
 function frame(ms){if(!running)return;requestAnimationFrame(frame);
-  const real=(ms-last)/1000||0,dt=Math.min(.033,real);last=ms;if(document.hidden||!P)return;
+  if(ms-last<(weak&&!drag?90:14))return;const real=(ms-last)/1000||0,dt=Math.min(.033,real);last=ms;if(document.hidden||!P)return;
   const calm=still.matches;if(calm&&!dirty&&!drag)return;dirty=false;if(!calm)now+=dt;
   if(!drag&&now-turned>2.5)yaw.to*=.97;
   const before=yaw.x;if(calm)yaw.x=yaw.to;else for(let i=0;i<2;i++){sq.step(dt/2);yaw.step(dt/2);sway.v+=(yaw.x-before)*3;sway.step(dt/2)}
   for(const i of[0,1])eye[i]+=(look[i]-eye[i])*Math.min(1,dt*8);
   if(now>blinkAt+.18)blinkAt=now+2+Math.random()*3;
   const bl=now>blinkAt?Math.sin((now-blinkAt)/.18*Math.PI):0;
-  // drop the sharpness if the device cannot keep up, raise it again when it can
-  if(!calm&&real<.25){if(real>.026){slow++;fine=0}else{fine++;slow=Math.max(0,slow-.5)}
-    if(slow>10&&scale>.3){scale*=.82;slow=0;if(scale<.56)fancy=0}if(fine>240&&scale<1){scale=Math.min(1,scale*1.12);fine=0}}
-  const dpr=Math.min(devicePixelRatio||1,1.25)*(calm?1:scale),W=Math.round(cv.clientWidth*dpr),H=Math.round(cv.clientHeight*dpr);
-  if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
-  gl.uniform2f(U.res,W,H);gl.uniform2f(U.lids,Math.max(.32,bl),Math.max(.14,bl));gl.uniform2f(U.look,eye[0],eye[1]);
-  gl.uniform1f(U.time,now);gl.uniform1f(U.breath,calm?0:.018*Math.sin(now*2.3));gl.uniform1f(U.tall,Math.max(-.3,Math.min(.3,sq.x)));
-  gl.uniform1f(U.yaw,yaw.x);gl.uniform1f(U.sway,Math.max(-1.2,Math.min(1.2,sway.x))+(calm?0:.05*Math.sin(now*1.3)));gl.uniform1f(U.melt,m);gl.uniform1f(U.fancy,fancy);
-  gl.uniform1f(U.gB,ss(.4,1,g));gl.uniform1f(U.gC,ss(0,.65,g));gl.uniform1f(U.gS,ss(.15,.75,g));gl.uniform1f(U.gL,ss(.3,.92,g));gl.uniform1f(U.gT,ss(.15,.95,g));gl.uniform1f(U.gF,ss(.6,1,g));
-  gl.drawArrays(gl.TRIANGLES,0,3);
+  // drop the sharpness if the device cannot keep up; raise it, then add finer light, when it can
+  if(!calm&&!weak&&real<.5){if(real>.026){slow++;fine=0}else{fine++;slow=Math.max(0,slow-.5)}
+    if(slow>8){slow=0;if(fancy)fancy=0;else if(scale>.34)scale*=.8;else if(!weak){weak=true;scale=.5}rises++}
+    if(fine>150*(1+rises)){fine=0;if(scale<1)scale=Math.min(1,scale*1.2);else fancy=1}}
+  const full=calm||shot,dpr=Math.min(devicePixelRatio||1,full?2:1.5)*(full?1:scale);size(Math.max(8,Math.round(cv.clientWidth*dpr)),Math.max(8,Math.round(cv.clientHeight*dpr)));
+  paint(V={lids:[Math.max(.32,bl),Math.max(.14,bl)],look:[eye[0],eye[1]],time:now,breath:calm?0:.018*Math.sin(now*2.3),tall:Math.max(-.3,Math.min(.3,sq.x)),yaw:yaw.x,sway:Math.max(-1.2,Math.min(1.2,sway.x))+(calm?0:.05*Math.sin(now*1.3)),melt:m,fancy:full?1:fancy,
+    gB:ss(.4,1,g),gC:ss(0,.65,g),gS:ss(.15,.75,g),gL:ss(.3,.92,g),gT:ss(.15,.95,g),gF:ss(.6,1,g)});
   frames++;if(ms-since>1000){api.onspeed?.(calm?'Motion is off on this device':`${Math.round(frames*1000/(ms-since))} frames a second, sharpness ${Math.round(scale*100)}%`);frames=0;since=ms}}
 if(gl){const buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buf);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0)}
 const api={ok:!!gl,get x(){return[...X]},random,choose,
-  show(x){build(x);X=[...x];dirty=true;sq.v+=1.6},grow(v){g=v;dirty=true},melt(v){m=v;dirty=true},turn(a){yaw.x=yaw.to=a;turned=now+1e6;dirty=true},at(t){now=t;dirty=true},release(){turned=now},
+  // resolves true when the pet is ready to draw, or false if another one was asked for meanwhile
+  async show(x){const k=x.join();want=k;const n=await begin(x).ready;if(want!==k)return false;P=n;X=[...x];dirty=true;sq.v+=1.6;fine=0;slow=-6;return true},grow(v){g=v;dirty=true},melt(v){m=v;dirty=true},turn(a){yaw.x=yaw.to=a;turned=now+1e6;dirty=true},at(t){now=t;dirty=true},release(){turned=now},
   play(on){if(on===running)return;running=on;dirty=true;if(on){since=performance.now();frames=0;requestAnimationFrame(frame)}},
-  // how long one picture takes, for comparing parts
-  cost(n=6,f=1){const px=new Uint8Array(4),t=performance.now();gl.uniform1f(U.fancy,f);for(let i=0;i<n;i++){gl.uniform1f(U.time,i);gl.drawArrays(gl.TRIANGLES,0,3);gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}return(performance.now()-t)/n}};
+took:()=>P?.took,sharp(v){shot=v;dirty=true},
+  // milliseconds for one picture, for measuring
+  cost(n=4,f=0){const px=new Uint8Array(4),t=performance.now();for(let i=0;i<n;i++){paint({...V,time:i,fancy:f});gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,px)}return(performance.now()-t)/n}};
 return api}
