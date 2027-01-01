@@ -39,7 +39,7 @@ header p{max-width:60ch}header label{font-weight:600}
 <label for="who">Your name<input id="who" maxlength="60" autocomplete="name" placeholder="So we know whose opinion it is"></label></header>
 <div id="bar"><div class="in"><p id="count" aria-live="polite">&nbsp;</p><button class="go" id="play">Mix in 3D</button><button class="go" id="send" hidden>Send</button><nav id="jump" aria-label="Subjects"></nav></div></div>
 <style>
-section{padding:26px 0 14px}
+section{padding:26px 0 14px;content-visibility:auto;contain-intrinsic-size:auto 900px}
 .sub{display:grid;gap:20px;margin-top:12px}
 @media(min-width:900px){.sub{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:28px;align-items:start}}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,150px),1fr));gap:20px 12px;align-items:start}
@@ -147,7 +147,7 @@ $('grow').oninput=e=>{clearInterval(timer3);grow(+e.target.value)};
 $('watch').onclick=()=>{clearInterval(timer3);let v=0;grow(0);timer3=setInterval(()=>{v+=.7;grow(Math.min(100,v));if(v>=100)clearInterval(timer3)},50)};
 for(const b of document.querySelectorAll('[data-n]'))b.onclick=()=>{show(S.random(+b.dataset.n));clearInterval(timer3);grow(100)};
 $('play').onclick=()=>{if(stage())open3d(S.random(2),100)};
-$('close').onclick=()=>box.close();box.onclose=()=>{clearInterval(timer3);S?.play(false);wake()};
+$('close').onclick=()=>box.close();box.onclose=()=>{clearInterval(timer3);S?.play(false)};
 // ---- the pet you have scrolled to comes alive in place; the others wait as still frames ----
 let alive=null,nap=0;const heroes=[...document.querySelectorAll('.three .ph:first-child')],calmly=matchMedia('(prefers-reduced-motion:reduce)');
 function rest(){clearTimeout(nap);if(alive){alive.classList.remove('on');alive=null}S?.play(false)}
@@ -155,7 +155,7 @@ function wake(){clearTimeout(nap);nap=setTimeout(()=>{if(box.open||calmly.matche
   for(const h of heroes){const r=h.getBoundingClientRect(),d=Math.abs((r.top+r.bottom)/2-mid);if(r.width&&d<far){far=d;best=h}}
   if(best===alive)return;rest();if(!best||!stage())return;const k=best.closest('section').id;
   best.append(cv);if(!draw(whole(k))){$('spot').append(cv);return}S.grow(1);S.turn(0);S.release();S.at(0);S.play(true);alive=best;requestAnimationFrame(()=>requestAnimationFrame(()=>alive===best&&best.classList.add('on')))},260)}
-addEventListener('scroll',wake,{passive:true});addEventListener('resize',wake);wake();
+const LIVE=false;if(LIVE){addEventListener('scroll',wake,{passive:true});addEventListener('resize',wake);wake()}
 // ---- answers ----
 function showCard(id){const a=A[id]||{},n=noteBox(id);if(document.activeElement!==n)n.value=a.note||'';if(id!=='general')for(const b of cards[id].mk.children)b.setAttribute('aria-pressed',b.dataset.m===a.mark)}
 const showAll=()=>{for(const id of[...Object.keys(names),'general'])showCard(id);count()};

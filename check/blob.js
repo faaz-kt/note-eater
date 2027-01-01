@@ -232,7 +232,7 @@ cv.addEventListener('pointermove',e=>{const r=cv.getBoundingClientRect();look[0]
 for(const t of['pointerup','pointercancel'])cv.addEventListener(t,()=>{drag=null;turned=now});
 cv.addEventListener('pointerleave',()=>{look[0]=look[1]=0});
 cv.addEventListener('keydown',e=>{const k={ArrowLeft:.4,ArrowRight:-.4}[e.key];if(k){e.preventDefault();yaw.to=lim(yaw.to+k);turned=now;dirty=true}});
-let now=0,last=0,scale=.8,fancy=1,slow=0,fine=0,blinkAt=2,frames=0,since=0;const eye=[0,0];
+let now=0,last=0,scale=.5,fancy=0,slow=0,fine=0,blinkAt=2,frames=0,since=0;const eye=[0,0];
 function frame(ms){if(!running)return;requestAnimationFrame(frame);
   const real=(ms-last)/1000||0,dt=Math.min(.033,real);last=ms;if(document.hidden||!P)return;
   const calm=still.matches;if(calm&&!dirty&&!drag)return;dirty=false;if(!calm)now+=dt;
@@ -244,7 +244,7 @@ function frame(ms){if(!running)return;requestAnimationFrame(frame);
   // drop the sharpness if the device cannot keep up, raise it again when it can
   if(!calm&&real<.25){if(real>.026){slow++;fine=0}else{fine++;slow=Math.max(0,slow-.5)}
     if(slow>10&&scale>.3){scale*=.82;slow=0;if(scale<.56)fancy=0}if(fine>240&&scale<1){scale=Math.min(1,scale*1.12);fine=0}}
-  const dpr=Math.min(devicePixelRatio||1,2)*(calm?1:scale),W=Math.round(cv.clientWidth*dpr),H=Math.round(cv.clientHeight*dpr);
+  const dpr=Math.min(devicePixelRatio||1,1.25)*(calm?1:scale),W=Math.round(cv.clientWidth*dpr),H=Math.round(cv.clientHeight*dpr);
   if(cv.width!==W||cv.height!==H){cv.width=W;cv.height=H;gl.viewport(0,0,W,H)}
   gl.uniform2f(U.res,W,H);gl.uniform2f(U.lids,Math.max(.32,bl),Math.max(.14,bl));gl.uniform2f(U.look,eye[0],eye[1]);
   gl.uniform1f(U.time,now);gl.uniform1f(U.breath,calm?0:.018*Math.sin(now*2.3));gl.uniform1f(U.tall,Math.max(-.3,Math.min(.3,sq.x)));
