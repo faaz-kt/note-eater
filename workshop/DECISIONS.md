@@ -1,6 +1,6 @@
 # Design decisions so far
 
-Last updated 1 January 2027. "Decided" is the owner's own word. "Suggested" was Claude's idea and is not agreed yet.
+Last updated 2 January 2027. "Decided" is the owner's own word. "Suggested" was Claude's idea and is not agreed yet.
 
 ## Where it stands
 Round 3 of the Blob Catalog is live: 17 subjects, 94 parts, 12 named mixes. Every subject and every named mix now has its own lines. The owner has not reviewed round 3 yet.
@@ -30,7 +30,7 @@ Round 3 of the Blob Catalog is live: 17 subjects, 94 parts, 12 named mixes. Ever
 - Mixes have at most 3 subjects, chosen by the AI from the notes.
 - Several designs per root subject (geography, ocean and volcanoes are separate, not one "Earth").
 - Parts may melt together slightly.
-- Pets speak lines from their subject, and mixes speak lines from both sides. He agreed to a trial, and on 1 January asked for the rest to be done like the finished ones.
+- Pets speak lines from their subject, and mixes speak lines from both sides. He agreed to a trial, and on 1 January asked for the rest to be done like the finished ones. On 2 January he said they are fine and he does not want anything changed.
 - Later: a more realistic look, and custom designs for common combinations.
 
 ## He liked
@@ -53,12 +53,11 @@ Round 3 of the Blob Catalog is live: 17 subjects, 94 parts, 12 named mixes. Ever
 Mushroom ring (ecology), stone arch (geography, lighter than brick red), two-tailed comet (astronomy), string crown (maths), glowing ring net (computing). Nothing convincing yet for politics, botany or quantum.
 
 ## Waiting for him
-1. Round 3 marks and comments.
-2. The frames-per-second line on his phone and tablet. Only his laptop has been measured (1 January, hidden browser, its own graphics chip): about 60 frames a second at full sharpness, but in a fresh browser a pet needs 1 to 4.5 seconds to come alive after the page stops moving.
-3. Whether the tone of the pet lines is right. He has not read the ones written last: all subjects except art, zoology, cosmology, biology and astronomy, and all named mixes except biology + astronomy.
+1. Round 3 marks and comments. On 2 January he said maybe later, so let him bring it up.
+2. The frames-per-second line on his tablet. His phone showed 60 frames a second on 2 January: he checked twice and called it good. Claude checked the laptop on 1 January (hidden browser, its own graphics chip): about 60 frames a second at full sharpness, but in a fresh browser a pet needs 1 to 4.5 seconds to come alive after the page stops moving.
 
 ## Next jobs
-1. Apply his round 3 comments, and change any lines he does not like (`lines.js`).
+1. Apply his round 3 marks and comments, once he gives them.
 2. Later: bring the approved looks into the game.
 
 ## Known weak spots
